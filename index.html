@@ -5,17 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MAS Operations Client Tracker &amp; Agenda</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#f6f7f9; --card:#fff; --ink:#1f2328; --muted:#6b7280; --line:#e5e7eb;
+  --mas:#17868c; --masDark:#0f6469; --navy:#1b2631;
+  --bg:#f9f9f9; --card:#fff; --ink:#1b2631; --muted:#6b7280; --line:#e5e7eb;
   --head:#fff2cc; --headInk:#7a4b00; --accent:#b45f06; --teal:#1f5f6b; --red:#c0392b; --green:#2e7d32;
 }
 *{box-sizing:border-box}
-body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+body{margin:0;font-family:'Open Sans',Inter,system-ui,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
 button,input,select,textarea{font:inherit}
 header.top{background:#fff;border-bottom:1px solid var(--line);padding:14px 22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
-header.top h1{font-size:18px;margin:0;font-weight:700}
+header.top h1{font-size:18px;margin:0;font-weight:700;color:var(--navy)}
+header.top h1 .masMark{color:var(--mas)}
 header.top .sync{font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:14px}
 .sync .dot{width:9px;height:9px;border-radius:50%;background:currentColor;display:inline-block}
 .sync.ok{color:#1e7d32;background:#e8f5e9}.sync.busy{color:#8a6d00;background:#fff8e1}
@@ -132,6 +134,9 @@ tr.closed td{opacity:.55}
 .psub{flex-basis:100%;font-size:12.5px;color:#4b5563;margin:1px 0 3px}
 .pstep.done .psub{color:var(--muted)}
 .boldBtn{min-width:30px;font-size:13px}
+.agBtn{white-space:nowrap;font:inherit;font-size:12px;font-weight:600;border:1px dashed #9db8e8;color:#1a56c4;background:#fff;border-radius:12px;padding:2px 9px;cursor:pointer}
+.agBtn:hover{background:#e8f0fe}
+.agBtn.on{border-style:solid;background:#e8f0fe}
 .rowBtns{display:flex;gap:4px;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);flex-wrap:wrap}
 .mini{border:1px solid var(--line);background:#fff;border-radius:6px;font-size:11px;padding:1px 7px;cursor:pointer;color:var(--muted)}
 .mini:hover{color:var(--accent);border-color:var(--accent)}
@@ -215,6 +220,114 @@ textarea.newupd{width:100%;resize:vertical;margin-top:4px;border:1px dashed var(
 .aItem.discussed{opacity:.5}
 .aItem.discussed .aCtl{display:none}
 .printonly{display:none}
+/* agenda summaries */
+.sTable{width:100%;border-collapse:collapse;font-size:13px}
+.sTable th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;padding:4px 8px;border-bottom:2px solid var(--accent)}
+.sTable td{padding:6px 8px;border-bottom:1px dashed var(--line);vertical-align:top}
+.sRow{cursor:pointer}.sRow:hover td{background:#fafafa}
+.sGrp td{font-weight:700;font-size:12px;color:var(--ink);background:#f6f7f9;padding:5px 8px;border-bottom:0}
+.sGrp.warn td{color:var(--red);background:#fdf3f2}
+.sTable .sDate{white-space:nowrap;font-weight:700;width:1%}
+.sTable .sDate.overdue{color:var(--red)}.sTable .sDate.due{color:#b06d00}
+.sTag{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.03em}
+.sTag.due{color:#b06d00}
+.sTable .chip{font-size:11px;padding:1px 8px}
+.sNext{color:#374151}
+.sFoot{margin-top:6px;font-size:12px}
+
+.aToc{margin:0 0 14px;padding-left:22px;font-size:14px}.aToc li{margin:2px 0}.aToc li span:first-child{font-weight:700}
+.aSec{break-inside:auto;margin-bottom:8px}
+.sumBox{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:6px 0 10px;background:#fcfcfd}
+.sTiles{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.sTiles div{background:#f3f4f6;border-radius:8px;padding:6px 14px;font-size:12.5px;color:#4b5563;min-width:86px}
+.sTiles b{display:block;font-size:20px;color:var(--ink)}
+.sTiles .warn{background:#fdecea}.sTiles .warn b{color:var(--red)}
+.sTiles .amber{background:#fff4d6}
+.sCols{display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:18px}
+.sHead{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:6px}
+.sBar{display:grid;grid-template-columns:minmax(0,170px) 1fr 24px;gap:8px;align-items:center;margin:3px 0;font-size:12.5px}
+.sBar .chip{font-size:11px;padding:1px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:inline-block}
+.sTrack{height:7px;background:#eef0f3;border-radius:4px;overflow:hidden}.sTrack span{display:block;height:100%;background:var(--accent);border-radius:4px}
+.sLine{font-size:13px;padding:4px 0;border-bottom:1px dashed var(--line);cursor:pointer}
+.sLine:hover{background:#fafafa}
+.sLine .chip{font-size:11px;padding:1px 8px}
+.sDate{display:inline-block;width:52px;color:var(--muted);font-size:12px;font-weight:600}.sDate.overdue{color:var(--red)}
+.sNext{font-size:12px;color:#4b5563;padding-left:56px}
+/* present: tab slide */
+.pTabBody{flex:1;min-height:0;display:grid;grid-template-columns:1fr;gap:2vw;padding:2.2vh 2.4vw;overflow:hidden}
+.pTabBody.two{grid-template-columns:1.5fr 1fr}
+.pSum{min-height:0;overflow:auto}
+.pSum .sumBox{border:0;padding:0;background:none;margin:0;font-size:1.05em}
+.pSum .sTiles div{font-size:.85em;padding:1vh 1.4vw}.pSum .sTiles b{font-size:1.8em}
+.pSum .sTable{font-size:.92em}
+.pSum .sTable th{border-bottom-color:var(--c)}
+.pCard .sTrack span{background:var(--c)}
+.pSum .sCols{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:1.6vw}
+.pSum .sBar{grid-template-columns:minmax(0,1fr) minmax(40px,.7fr) 22px}
+.pDiscuss{min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--line);padding-left:1.6vw}
+.pTabBody:not(.two) .pDiscuss{border-left:0;padding-left:0}
+.pItems{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:1vh}
+.pTabBody:not(.two) .pItems{display:grid;grid-template-columns:1fr 1fr;align-content:start}
+.pItem{display:flex;align-items:center;gap:12px;font:inherit;text-align:left;background:#f6f8fa;border:1px solid var(--line);border-left:5px solid var(--c);border-radius:12px;padding:1.2vh 1vw;cursor:pointer;color:var(--ink)}
+.pItem:hover{background:#eef3f8}
+.pItem.done{opacity:.5}
+.pIName{font-weight:700;font-size:1.05em}
+.pItem .pSub{color:#4b5563;white-space:normal}
+.pNum.sm{width:38px;height:38px;border-width:3px;font-size:1em;box-shadow:0 0 0 2px var(--c)}
+/* tab icons */
+.tIcon{width:52%;height:52%;display:block}
+.pNum .tIcon{width:48%;height:48%}
+.tIcon.small{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;padding:0;border:0;stroke-width:2.2}
+/* present mode */
+#present{position:fixed;inset:0;z-index:50;background:linear-gradient(135deg,#0c5559 0%,#13767b 50%,#1a8e94 100%);color:#fff;overflow:hidden;
+  font-size:clamp(13px,1.15vw,18px)}
+#present:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:48px 48px;pointer-events:none}
+.pSlide{position:relative;height:100vh;display:flex;flex-direction:column;padding:3.2vh 4vw 2.4vh;box-sizing:border-box}
+.pTop{text-align:center;margin-bottom:2.6vh;flex:none}
+.pTitle{font-size:clamp(34px,5.4vw,78px);font-weight:700;letter-spacing:.12em;line-height:1}
+.pMeta{opacity:.85;margin-top:1vh;font-size:.95em}
+.pGrid{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:0 7vw}
+.pCol{display:grid;grid-template-rows:repeat(var(--rows),minmax(0,1fr));gap:1.6vh;align-items:center}
+.pPill{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;height:min(100%,92px);min-height:0;background:#f9f9f9;border:0;cursor:pointer;
+  font:inherit;color:var(--navy);text-align:left;padding:0 0 0 2.4vw;border-radius:0 999px 999px 0;box-shadow:0 6px 18px rgba(0,0,0,.18);transition:transform .12s}
+.pPill.R{flex-direction:row-reverse;text-align:right;padding:0 2.4vw 0 0;border-radius:999px 0 0 999px}
+.pPill:hover{transform:scale(1.015)}
+.pPill.done{opacity:.55}
+.pTxt{display:flex;flex-direction:column;min-width:0}
+.pName{font-weight:800;text-transform:uppercase;letter-spacing:.02em;font-size:1.15em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pSub{font-size:.8em;color:#4f5d6b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pOver{color:#c0392b}
+.pNum{flex:none;display:inline-flex;align-items:center;justify-content:center;width:clamp(44px,4.6vw,74px);height:clamp(44px,4.6vw,74px);border-radius:50%;
+  background:var(--c);color:#fff;font-weight:800;font-size:1.35em;border:5px solid #fff;box-shadow:0 0 0 3px var(--c);margin:0 -2px}
+.pNum.big{width:64px;height:64px}
+.pEmpty{flex:1;display:flex;align-items:center;justify-content:center;font-size:1.4em;opacity:.9}
+.pNav{flex:none;display:flex;align-items:center;gap:10px;margin-top:2vh}
+.pNav button{font:inherit;font-size:.85em;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:6px 14px;cursor:pointer}
+.pNav button:hover:not(:disabled){background:rgba(255,255,255,.3)}
+.pNav button:disabled{opacity:.35;cursor:default}
+.pHint{flex:1;text-align:center;opacity:.75;font-size:.8em}
+.pCard{flex:1;min-height:0;background:#fff;color:var(--ink);border-radius:18px;box-shadow:0 14px 40px rgba(0,0,0,.25);display:flex;flex-direction:column;overflow:hidden;border-top:8px solid var(--c)}
+.pCardHead{display:flex;align-items:center;gap:18px;padding:2.4vh 2.4vw;background:var(--ch);flex:none}
+.pHeadTxt{flex:1;min-width:0}
+.pCardName{font-size:1.9em;font-weight:800;line-height:1.15}
+.pCo{font-weight:500;color:var(--muted);font-size:.6em}
+.pCardSub{margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:#4b5563}
+.pDisc{font:inherit;font-weight:700;border:2px solid #2e7d32;color:#2e7d32;background:#fff;border-radius:999px;padding:8px 18px;cursor:pointer;white-space:nowrap}
+.pDisc.on{background:#2e7d32;color:#fff}
+.pBody{flex:1;min-height:0;display:grid;grid-template-columns:1.6fr 1fr;gap:2.4vw;padding:2.4vh 2.4vw;overflow:hidden}
+.pMain{min-height:0;overflow:auto}
+.pSide{min-height:0;border-left:1px solid var(--line);padding-left:2vw;display:flex;flex-direction:column}
+.pTopic{font-weight:700;font-size:1.15em;margin-bottom:1.6vh}
+.pBlock{margin-bottom:2vh}
+.pBlock .pbar{font-size:.85em;max-width:520px}
+.pNext{margin-top:4px}
+.pLbl{font-size:.78em;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+.pText{line-height:1.45}
+.pIn{font-size:1em!important;width:100%;border-color:var(--line)!important;background:#fff!important;padding:8px 10px!important}
+.pRow{display:flex;gap:14px;margin-top:12px;flex-wrap:wrap}
+.pSide select.inl,.pSide input.inl.date{font-size:.95em}
+.pNote{font-size:1em!important;min-height:90px;max-height:32vh}
+.pUpd{display:flex;gap:12px;padding:6px 0;border-bottom:1px dashed var(--line)}.pUd{flex:none;width:52px;color:var(--muted);font-size:.85em;padding-top:2px}
 body.present{font-size:17px}
 body.present header.top,body.present nav.tabs,body.present .agendaControls{display:none}
 body.present .agenda{border:0;padding:10px 40px}
@@ -236,7 +349,7 @@ body.present .exitPresent{display:inline-block}
 </head>
 <body>
 <header class="top">
-  <h1>MAS Operations Client Tracker &amp; Agenda</h1>
+  <h1><span class="masMark">MAS</span> Operations Client Tracker &amp; Agenda</h1>
   <span class="sync" id="sync"></span>
   <span class="spacer"></span>
   <button class="btn" id="refreshBtn" title="Load latest from the shared sheet">↻ Refresh</button>
@@ -254,6 +367,7 @@ body.present .exitPresent{display:inline-block}
    - done:     statuses that count as finished (hidden, left off the agenda)
    - discuss:  statuses that put an item on the agenda automatically
    - next:     shows a one-click button to create the item in another tab
+   - agenda:   'summary' = quick summary of the whole tab on the agenda; 'flagged' = only items flagged to discuss
    Team members are edited in the Google Sheet's Config tab.
    ===================================================================== */
 const SETUP_STATUSES = ['pending payment','pending documents','pending KYC approval','follow up','submit application',
@@ -268,7 +382,7 @@ const TAB_COLORS = {
   onboarding: { accent:'#3d85c6', head:'#cfe2f3', ink:'#1c4f80', line:'#c3d9ee' },
   concerns:   { accent:'#13808a', head:'#d0e0e3', ink:'#0e5a61', line:'#c3dbde' },
   opsupdates: { accent:'#38761d', head:'#d9ead3', ink:'#28561a', line:'#cde3c5' },
-  agenda:     { accent:'#1f5f6b', head:'#e3eef0', ink:'#1f5f6b', line:'#d5e3e6' },
+  agenda:     { accent:'#17868c', head:'#e2f1f2', ink:'#0f6469', line:'#cfe6e7' },
 };
 const SECTIONS = [
   { id:'setup', name:'Company & Visa Setup', title:'Setup',
@@ -276,33 +390,33 @@ const SECTIONS = [
     types:['company & visa','accounting & tax','new visa','new company only','leads'],
     statuses:SETUP_STATUSES,
     stuck:['pending payment','pending documents','pending KYC approval','wait - client decision'],
-    done:['signed & paid'], discuss:[],
+    done:['signed & paid'], discuss:[], agenda:'summary',
     next:{ section:'onboarding', when:['signed & paid'], label:'Start Onboarding' } },
   { id:'renewals', name:'Renewals & Amendments', title:'Renewal & Amendments',
     dateLabel:'Date of Concern', clientLabel:'Client', companyLabel:'Company', typeLabel:'Type',
     types:['Amendment - Salary','Amendment - Company','Amendment - Visa','Renewal - Company','Renewal - Visa','New Work Permit','Return Permit'],
     statuses:[...SETUP_STATUSES,'done'],
     stuck:['pending payment','pending documents','pending KYC approval','wait - client decision'],
-    done:['done'], discuss:[] },
+    done:['done'], discuss:[], agenda:'summary' },
   { id:'closure', name:'Company Closure', title:'Company Closure', note:'This tracker is for all company closures.',
     dateLabel:'Start date', clientLabel:'Client', companyLabel:'Company', processLabel:'Current Step in Process',
     freezones:['Meydan','IFZA','Dubai Economy and Tourism','Sharjah','Shams','Rakez','Dubai World Trade Centre Authority','SRTIP'],
     statuses:['In Progress','Pending','Closed','Wait - Client Decision'],
-    stuck:['Pending','Wait - Client Decision'], done:['Closed'], discuss:[] },
+    stuck:['Pending','Wait - Client Decision'], done:['Closed'], discuss:[], agenda:'summary' },
   { id:'onboarding', name:'Onboarding', title:'Onboarding',
     note:'If the client has been with MAS for a year, ask for a Google or video review. 1) Testimonial video, 15–30s selfie style: intro, experience working with us, what sets us apart (examples: instagram.com/makeaccountingsimpleuae). 2) Google review: maps.app.goo.gl/SamCjU3iUvpEyGma7',
     dateLabel:'Date SA signed', clientLabel:'Contact', companyLabel:'Company', companyFirst:true, processLabel:'Current Step in Process',
     statuses:['Not Started','In Progress','Fully Onboarded','Needs follow up','Check Revenue'],
-    stuck:['Needs follow up','Check Revenue'], done:['Fully Onboarded'], discuss:[] },
+    stuck:['Needs follow up','Check Revenue'], done:['Fully Onboarded'], discuss:[], agenda:'summary' },
   { id:'concerns', name:'Client Concerns', title:'Client Concerns', note:'This tracker is for all client concerns and requests. Setups are not included.',
     dateLabel:'Date of Concern', clientLabel:'Client', companyLabel:'Company', topicLabel:'Concern / request', processLabel:'Current Step in Process',
     discussLabel:'Meeting Agenda',
     statuses:['Pending','In Progress','Waiting - client decision','Done','Recurring','Parked'],
-    stuck:['Pending','Waiting - client decision'], done:['Done'], discuss:[] },
+    stuck:['Pending','Waiting - client decision'], done:['Done'], discuss:[], agenda:'flagged' },
   { id:'opsupdates', name:'MAS Operational Updates', title:'Operational Updates', note:'This tracker is for all MAS internal/operations action items and updates.',
     dateLabel:'Date of Concern', clientLabel:'Action item', companyLabel:null, processLabel:'Update', updatesLabel:'Notes',
     statuses:['To Discuss','To Structure','To Implement','Ongoing','Pending','Done'],
-    stuck:['Pending'], done:['Done'], discuss:['To Discuss'] },
+    stuck:['Pending'], done:['Done'], discuss:['To Discuss'], agenda:'flagged' },
 ];
 /* Process checklist templates: by type first, otherwise by section id.
    A step is either plain text, or { text, fields:[...] } where each field is
@@ -536,6 +650,7 @@ async function load(){
 function render(){
   renderSync(); renderTabs();
   if(view==='agenda') renderAgenda(); else if(view==='mine') renderMine(); else renderSection();
+  if(pres.open && view!=='agenda') renderPresent();
 }
 const unsaved = {};   // item id -> latest local copy that failed to save
 function minsAgo(d){ return Math.floor((Date.now()-d.getTime())/60000); }
@@ -578,7 +693,7 @@ function renderTabs(){
   const nav = document.getElementById('tabs');
   nav.innerHTML = SECTIONS.map(s=>{
     const n = items.filter(i=>i.section===s.id && !isDone(i)).length;
-    return `<button class="${view===s.id?'active':''}" style="${tabStyle(s.id)}" data-view="${s.id}">${esc(s.name)}<span class="count">${n}</span></button>`;
+    return `<button class="${view===s.id?'active':''}" style="${tabStyle(s.id)}" data-view="${s.id}">${icon(s.id,'small')} ${esc(s.name)}<span class="count">${n}</span></button>`;
   }).join('') + `<button class="agendaTab ${view==='agenda'?'active':''}" style="${tabStyle('agenda')}" data-view="agenda">📋 Meeting Agenda</button>`;
   nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{ view=b.dataset.view; filters.status=''; LS.set('masTracker.view',view); render(); });
 }
@@ -593,7 +708,8 @@ const inFlight = {};  // item ids currently saving
 let pendingRender = false;
 function typingInMain(){
   const a = document.activeElement;
-  return a && document.getElementById('main').contains(a) && (a.tagName==='TEXTAREA' || (a.tagName==='INPUT' && a.type==='text'));
+  const inArea = document.getElementById('main').contains(a) || (document.getElementById('present') && document.getElementById('present').contains(a));
+  return a && inArea && (a.tagName==='TEXTAREA' || (a.tagName==='INPUT' && a.type==='text'));
 }
 function softRender(){ if(modalOpen) return; if(typingInMain()){ pendingRender = true; return; } pendingRender=false; render(); }
 document.addEventListener('focusout', ()=>setTimeout(()=>{ if(pendingRender && !typingInMain()) softRender(); }, 50));
@@ -657,6 +773,8 @@ function bindInline(root){
     if(el.tagName==='SELECT' || el.type==='date') el.onchange=commit;
     else { el.onblur=commit; el.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); el.blur(); } }; }
   });
+  root.querySelectorAll('[data-agenda]').forEach(b=>b.onclick=()=>{ const id=idOf(b); const cur=items.find(x=>x.id===id); const v=!(cur&&cur.discuss);
+    patchItem(id, it=>{ it.discuss=v; }); toast(v?'Added to the meeting agenda':'Taken off the meeting agenda', 'Undo', ()=>patchItem(id, it=>{ it.discuss=!v; })); });
   root.querySelectorAll('[data-dup]').forEach(b=>b.onclick=()=>duplicateItem(items.find(i=>i.id===idOf(b))));
   root.querySelectorAll('[data-next]').forEach(b=>b.onclick=()=>createNext(items.find(i=>i.id===idOf(b))));
 }
@@ -770,7 +888,10 @@ function rowHtml(it, { hasType, hasFz, mixed }){
   return `<tr class="row ${isDone(it)?'closed':''}" data-id="${esc(it.id)}">
     <td class="date">${mixed?`<div class="secTag" style="${tabStyle(sec.id)};color:var(--tc);background:var(--tt)">${esc(sec.name)}</div>`:''}${fmtDate(it.dateOfConcern)}</td>
     <td class="ncell">${isNewUndated(it)?'<div class="newTag">NEW · set a follow-up date</div>':''}<div class="client">${esc(n.main)}</div>${n.sub?`<div class="company">(${esc(n.sub)})</div>`:''}
-      ${isFlagged(it)?`<div style="margin-top:6px"><span class="chip flag">🗣 ${esc(sec.discussLabel||'discuss')}</span></div>`:''}
+      <div style="margin-top:6px">${(sec.discuss||[]).includes(it.status)
+        ? `<span class="chip flag" title="On the agenda because the status is ${esc(it.status)}">🗣 On agenda (${esc(it.status)})</span>`
+        : it.discuss ? `<button class="agBtn on" data-agenda title="Take off the meeting agenda">🗣 On agenda ✕</button>`
+        : `<button class="agBtn" data-agenda title="Put on the meeting agenda">🗣 Add to agenda</button>`}</div>
       ${rule?(nextExists?`<div class="moved">✓ In ${esc(sectionById(rule.section).name)}</div>`:`<button class="btn small nextBtn" data-next>→ ${esc(rule.label)}</button>`):''}
       <div class="rowBtns"><button class="mini" data-edit title="Open the full editor">⤢ Expand</button><button class="mini" data-dup title="New item with the same client and a blank checklist">⧉ Duplicate</button></div></td>
     ${hasType?`<td>${typeChip(it.type,it.section)}</td>`:''}
@@ -1055,28 +1176,65 @@ function openSettings(){
 }
 
 /* ---------- agenda ---------- */
+/* Each tab is one agenda section.
+   agenda:'summary' → quick summary of the whole tab (+ any items flagged to discuss)
+   agenda:'flagged' → only the items flagged to discuss (tab is skipped if none) */
 function agendaReasons(it, ref){
   const r=[]; const ds=dueState(it,ref);
-  if(agendaOpts.overdue && ds==='overdue') r.push('overdue');
-  if(agendaOpts.overdue && ds==='due') r.push('due');
-  if(agendaOpts.stuck && isStuck(it)) r.push('stuck');
-  if(agendaOpts.flagged && isFlagged(it)) r.push('flag');
+  if(ds==='overdue') r.push('overdue');
+  if(ds==='due') r.push('due');
+  if(isStuck(it)) r.push('stuck');
   return r;
 }
 function firstLines(s, n){ const l=String(s||'').split('\n').filter(x=>x.trim()); return l.slice(0,n).join(' · ') + (l.length>n?' …':''); }
 const discussedKey = d => 'masTracker.discussed.'+d;
+
+/* Everything the agenda needs, per tab, for a meeting date. */
+function agendaData(ref){
+  const discussed = new Set(LS.get(discussedKey(ref), []));
+  const week = addDays(ref, 7);
+  const out = [];
+  SECTIONS.forEach(s=>{
+    const open = items.filter(i=>i.section===s.id && !isDone(i));
+    const flagged = open.filter(i=>isFlagged(i) || discussed.has(i.id)).sort(byFollowUp);
+    const mode = s.agenda || 'flagged';
+    if(mode==='flagged' && !flagged.length) return;
+    const overdue = open.filter(i=>i.followUpDate && i.followUpDate < ref).sort(byFollowUp);
+    const dueWeek = open.filter(i=>i.followUpDate && i.followUpDate >= ref && i.followUpDate <= week).sort(byFollowUp);
+    const stuck = open.filter(isStuck);
+    const byStatus = {}; open.forEach(i=>{ const k=i.status||'(no status)'; byStatus[k]=(byStatus[k]||0)+1; });
+    out.push({ s, mode, open, flagged, overdue, dueWeek, stuck, byStatus, discussed });
+  });
+  return out;
+}
+function summaryHtml(d, compact){
+  /* Quick summary: the tab's open items by next follow-up date: overdue, due this week, then the next ones coming up. */
+  const ref = agendaOpts.date||todayStr(), week = addDays(ref, 7);
+  const later = d.open.filter(i=>i.followUpDate && i.followUpDate > week).sort(byFollowUp);
+  const noDate = d.open.filter(i=>!i.followUpDate).length;
+  const lim = compact ? 6 : 10;
+  const row = it => { const n=displayName(it), ds=dueState(it, ref);
+    return `<tr class="sRow" data-open-id="${esc(it.id)}">
+      <td class="sDate ${ds}">${fmtShort(it.followUpDate)}${ds==='overdue'?'<span class="sTag">overdue</span>':ds==='due'?'<span class="sTag due">today</span>':''}</td>
+      <td><b>${esc(n.main)}</b>${n.sub?` <span class="company">(${esc(n.sub)})</span>`:''}</td>
+      <td>${statusChip(it.status)}</td>
+      <td class="company">${esc(it.assignedTo||'')}</td>
+      <td class="sNext">${it.nextAction?'📌 '+inl(it.nextAction):''}</td></tr>`; };
+  const group = (title, list, cls) => list.length ? `<tr class="sGrp ${cls||''}"><td colspan="5">${title} <span class="company">(${list.length})</span></td></tr>${list.slice(0,lim).map(row).join('')}${list.length>lim?`<tr><td></td><td colspan="4" class="company">+ ${list.length-lim} more in the ${esc(d.s.name)} tab</td></tr>`:''}` : '';
+  const body = group('Overdue', d.overdue, 'warn') + group('Due this week', d.dueWeek) + group('Coming up', later.slice(0, compact?3:5));
+  return `<div class="sumBox"><table class="sTable">
+    <thead><tr><th>Follow-up</th><th>Client</th><th>Status</th><th>Who</th><th>📌 Next action</th></tr></thead>
+    <tbody>${body || '<tr><td colspan="5" class="company">No follow-up dates set.</td></tr>'}</tbody></table>
+    ${noDate?`<div class="company sFoot">${noDate} open item${noDate===1?' has':'s have'} no follow-up date.</div>`:''}</div>`;
+}
+
 function renderAgenda(){
   const main=document.getElementById('main');
   const ref=agendaOpts.date||todayStr();
+  const data = agendaData(ref);
   const discussed = new Set(LS.get(discussedKey(ref), []));
-  const open=items.filter(i=>!isDone(i) && agendaOpts.sections.includes(i.section));
-  const picked=open.map(it=>({it, reasons:agendaReasons(it,ref)})).filter(x=>agendaOpts.allOpen || x.reasons.length || discussed.has(x.it.id));
-  const order = { overdue:0, due:1, flag:2, stuck:3 };
-  const rank = x => Math.min(...x.reasons.map(r=>order[r]), 9);
-  const sortFn=(a,b)=> rank(a)-rank(b) || ((a.it.followUpDate||'9999')<(b.it.followUpDate||'9999')?-1:1);
-
-  const label={overdue:'Overdue',due:'Due',stuck:'Stuck',flag:'Flagged'};
-  const itemHtml=({it,reasons})=>{
+  const itemHtml=(it)=>{
+    const reasons=agendaReasons(it,ref);
     const steps=it.process||[], done=steps.filter(p=>p.done).length;
     const nextStep=steps.find(p=>!p.done);
     const last=(it.updates||[]).slice(-1)[0];
@@ -1087,11 +1245,11 @@ function renderAgenda(){
         <label class="discBox noprint" title="Mark as discussed"><input type="checkbox" data-disc ${isD?'checked':''}> Discussed</label>
         <b>${esc(n.main)}</b>${n.sub?`<span class="company">(${esc(n.sub)})</span>`:''}
         <button class="edit noprint" data-edit title="Expand: open the full editor">⤢</button>
-        ${reasons.map(r=>`<span class="reason ${r}">${label[r]}${r==='overdue'||r==='due'?' '+fmtShort(it.followUpDate):''}</span>`).join('')}
-        ${statusChip(it.status)} ${it.type?`<span class="company">· ${esc(it.type)}</span>`:''}</div>
+        ${reasons.map(r=>`<span class="reason ${r}">${r==='overdue'?'Overdue '+fmtShort(it.followUpDate):r==='due'?'Due today':'Stuck'}</span>`).join('')}
+        ${statusChip(it.status)} ${it.assignedTo?`<span class="company">· ${esc(it.assignedTo)}</span>`:''}</div>
       <div class="line2">
-        ${it.topic?`ℹ️ ${esc(it.topic)}<br>`:''}
-        ${it.nextAction?`<span class="printonly">📌 <b>${esc(it.nextAction)}</b>${it.assignedTo?' · '+esc(it.assignedTo):''}${it.followUpDate?` · follow up ${fmtShort(it.followUpDate)}`:''}<br></span>`:''}
+        ${it.topic?`ℹ️ ${inl(it.topic)}<br>`:''}
+        ${it.nextAction?`<span class="printonly">📌 <b>${inl(it.nextAction)}</b>${it.followUpDate?` · follow up ${fmtShort(it.followUpDate)}`:''}<br></span>`:''}
         ${steps.length?`<div class="aProg">${progressBar(done, steps.length)}${nextStep?`<span class="company">next: ${esc(plain(stepLabel(nextStep).split('\n')[0]))}</span>`:''}</div>`:''}
         ${it.currentStatus?`📈 ${inl(firstLines(it.currentStatus,2))}<br>`:''}
         ${last?`<div class="lastUpd"><span class="company">Last update${last.date?' '+fmtShort(last.date):''}:</span> ${updLines({by:last.by, text:firstLines(last.text,2)})}</div>`:''}
@@ -1105,71 +1263,180 @@ function renderAgenda(){
       <div class="notesLine"></div>
     </div>`;
   };
-
-  let body='';
-  const groupBlock=(list,heading,level)=>`<${level}>${esc(heading)} <span class="company" style="font-size:13px">(${list.length})</span></${level}>`+list.sort(sortFn).map(itemHtml).join('');
-  if(!picked.length) body='<p class="company">Nothing matches the selected rules for this meeting.</p>';
-  else if(agendaOpts.group==='section'){
-    SECTIONS.forEach(s=>{
-      const inSec=picked.filter(x=>x.it.section===s.id); if(!inSec.length) return;
-      body+=`<h2 style="color:${TAB_COLORS[s.id].accent};border-bottom-color:${TAB_COLORS[s.id].head}">${esc(s.name)} <span class="company" style="font-size:13px">(${inSec.length})</span></h2>`;
-      [...new Set(inSec.map(x=>x.it.assignedTo||'Unassigned'))].sort().forEach(p=>{ body+=groupBlock(inSec.filter(x=>(x.it.assignedTo||'Unassigned')===p),p,'h3'); });
-    });
-  } else {
-    [...new Set(picked.map(x=>x.it.assignedTo||'Unassigned'))].sort().forEach(p=>{
-      const mine=picked.filter(x=>(x.it.assignedTo||'Unassigned')===p);
-      body+=`<h2>${esc(p)} <span class="company" style="font-size:13px">(${mine.length})</span></h2>`;
-      SECTIONS.forEach(s=>{ const li=mine.filter(x=>x.it.section===s.id); if(li.length) body+=groupBlock(li,s.name,'h3'); });
-    });
-  }
-  const cnt=k=>picked.filter(x=>x.reasons.includes(k)).length;
-  const discN = picked.filter(x=>discussed.has(x.it.id)).length;
+  const totalFlag = data.reduce((n,d)=>n+d.flagged.length,0);
+  const discN = data.reduce((n,d)=>n+d.flagged.filter(i=>discussed.has(i.id)).length,0);
+  let body = data.map((d,k)=>{
+    const c = TAB_COLORS[d.s.id];
+    return `<section class="aSec" style="--accent:${c.accent}">
+      <h2 style="color:${c.accent};border-bottom-color:${c.head}">${icon(d.s.id,'small')} ${k+1}. ${esc(d.s.name)} <span class="company" style="font-size:13px">${d.mode==='summary'?'summary':`${d.flagged.length} to discuss`}</span></h2>
+      ${d.mode==='summary'?summaryHtml(d):''}
+      ${d.flagged.length?`${d.mode==='summary'?'<h3>🗣 To discuss</h3>':''}${d.flagged.map(itemHtml).join('')}`:''}
+    </section>`;
+  }).join('');
+  if(!data.length) body='<p class="company">Nothing on the agenda yet.</p>';
 
   main.innerHTML=`${banner()}
     <div class="agendaControls">
       <label>Meeting date <input type="date" id="a_date" value="${esc(ref)}"></label>
-      <fieldset><legend>Include:</legend>
-        <label class="toggle"><input type="checkbox" id="a_overdue" ${agendaOpts.overdue?'checked':''}> Follow-up due / overdue</label>
-        <label class="toggle"><input type="checkbox" id="a_stuck" ${agendaOpts.stuck?'checked':''}> Stuck status</label>
-        <label class="toggle"><input type="checkbox" id="a_flagged" ${agendaOpts.flagged?'checked':''}> Flagged to discuss</label>
-        <label class="toggle"><input type="checkbox" id="a_all" ${agendaOpts.allOpen?'checked':''}> Everything open</label>
-      </fieldset>
-      <label>Group by <select id="a_group"><option value="section" ${agendaOpts.group==='section'?'selected':''}>Section → person</option><option value="person" ${agendaOpts.group==='person'?'selected':''}>Person → section</option></select></label>
+      <span class="company" title="Summary tabs: ${SECTIONS.filter(s=>s.agenda==='summary').map(s=>esc(s.name)).join(', ')}">Summary tabs + items flagged with 🗣 <b>Add to agenda</b></span>
       <span style="flex:1"></span>
       <button class="btn" id="presentBtn">🖥 Present</button>
       <button class="btn primary" id="printBtn">🖨 Print / PDF</button>
-      <fieldset style="flex-basis:100%"><legend>Sections:</legend>
-        ${SECTIONS.map(s=>`<label class="toggle"><input type="checkbox" data-sec="${s.id}" ${agendaOpts.sections.includes(s.id)?'checked':''}> ${esc(s.name)}</label>`).join('')}
-      </fieldset>
     </div>
     <div class="agenda">
       <h1>MAS Operations Meeting Agenda</h1>
-      <div class="meta">${fmtDate(ref)} · ${picked.length} item${picked.length===1?'':'s'} · generated ${new Date().toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div>
-      <div class="summary">
-        <div><b>${cnt('overdue')}</b>Overdue</div><div><b>${cnt('due')}</b>Due on the day</div>
-        <div><b>${cnt('stuck')}</b>Stuck</div><div><b>${cnt('flag')}</b>Flagged</div>
-        <div class="noprint"><b>${discN} / ${picked.length}</b>Discussed</div>
-      </div>
+      <div class="meta">${fmtDate(ref)} · ${data.length} section${data.length===1?'':'s'} · ${totalFlag} item${totalFlag===1?'':'s'} to discuss · generated ${new Date().toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div>
+      <ol class="aToc">${data.map(d=>`<li><span style="color:${TAB_COLORS[d.s.id].accent}">${esc(d.s.name)}</span> <span class="company">${d.mode==='summary'?`summary · ${d.open.length} open · ${d.overdue.length} overdue${d.flagged.length?` · ${d.flagged.length} to discuss`:''}`:`${d.flagged.length} to discuss`}</span></li>`).join('')}</ol>
+      ${totalFlag?`<div class="summary noprint"><div><b>${discN} / ${totalFlag}</b>Discussed</div></div>`:''}
       ${body}
     </div>`;
   const $=id=>document.getElementById(id);
-  const save=()=>{ LS.set('masTracker.agenda',agendaOpts); renderAgenda(); };
-  $('a_date').onchange=e=>{ agendaOpts.date=e.target.value; save(); };
-  [['a_overdue','overdue'],['a_stuck','stuck'],['a_flagged','flagged'],['a_all','allOpen']].forEach(([id,k])=>$(id).onchange=e=>{ agendaOpts[k]=e.target.checked; save(); });
-  main.querySelectorAll('[data-sec]').forEach(c=>c.onchange=()=>{ agendaOpts.sections=[...main.querySelectorAll('[data-sec]:checked')].map(x=>x.dataset.sec); save(); });
-  $('a_group').onchange=e=>{ agendaOpts.group=e.target.value; save(); };
+  $('a_date').onchange=e=>{ agendaOpts.date=e.target.value; LS.set('masTracker.agenda',agendaOpts); renderAgenda(); };
   $('printBtn').onclick=()=>window.print();
-  $('presentBtn').onclick=()=>document.body.classList.add('present');
-  main.querySelectorAll('[data-disc]').forEach(cb=>cb.onchange=()=>{
-    const id=cb.closest('[data-id]').dataset.id; const set=new Set(LS.get(discussedKey(ref), []));
-    if(cb.checked){ set.add(id); const it=items.find(x=>x.id===id);
-      LS.set(discussedKey(ref), [...set]);
-      if(it && it.discuss) patchItem(id, x=>{ x.discuss=false; }); else renderAgenda();   // discussed: clear the manual flag
-    } else { set.delete(id); LS.set(discussedKey(ref), [...set]); renderAgenda(); }
-  });
+  $('presentBtn').onclick=presentOpen;
+  main.querySelectorAll('[data-disc]').forEach(cb=>cb.onchange=()=>toggleDiscussed(cb.closest('[data-id]').dataset.id, cb.checked));
+  main.querySelectorAll('[data-open-id]').forEach(el=>el.onclick=()=>openEditor(items.find(i=>i.id===el.dataset.openId)));
   bindInline(main);
   bindBanner();
+  renderPresent();
 }
+
+/* ---------- present mode: full-screen slides that always fit the screen ---------- */
+const pres = { open:false, tab:null, idx:null };   // tab = index into agenda sections; idx = item within that tab's "to discuss" list
+/* Tab icons: Tabler Icons (outline, MIT licence), built in so nothing extra has to load. */
+const SECTION_SVG = {
+  setup:'<path d="M3 21l18 0"/><path d="M5 21v-14l8 -4v18"/><path d="M19 21v-10l-6 -4"/><path d="M9 9l0 .01"/><path d="M9 12l0 .01"/><path d="M9 15l0 .01"/><path d="M9 18l0 .01"/>',
+  renewals:'<path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/>',
+  closure:'<path d="M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10"/><path d="M10 12l4 0"/>',
+  onboarding:'<path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4"/><path d="M15 19l2 2l4 -4"/>',
+  concerns:'<path d="M8 9h8"/><path d="M8 13h6"/><path d="M15 18h-2l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v5.5"/><path d="M19 16v3"/><path d="M19 22v.01"/>',
+  opsupdates:'<path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/>',
+};
+const icon = (id, cls) => SECTION_SVG[id] ? `<svg class="tIcon ${cls||''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SECTION_SVG[id]}</svg>` : '';
+const SECTION_ICON = new Proxy({}, { get:(_, id)=>icon(id) });
+
+function presentOpen(){ pres.open=true; pres.tab=null; pres.idx=null; renderPresent(); }
+function presentClose(){ pres.open=false; const el=document.getElementById('present'); if(el) el.remove(); if(view==='agenda') renderAgenda(); }
+
+function renderPresent(){
+  if(!pres.open) return;
+  let el = document.getElementById('present');
+  if(!el){ el=document.createElement('div'); el.id='present'; document.body.appendChild(el); }
+  const ref = agendaOpts.date||todayStr();
+  const data = agendaData(ref);
+  const discussed = new Set(LS.get(discussedKey(ref), []));
+  if(pres.tab!==null && !data[pres.tab]){ pres.tab=null; pres.idx=null; }
+  if(pres.tab!==null && pres.idx!==null && !data[pres.tab].flagged[pres.idx]) pres.idx=null;
+  const nav = (left, hint) => `<div class="pNav">${left}<span class="pHint">${hint}</span><button data-exit>✕ Exit</button></div>`;
+
+  if(pres.tab===null){
+    /* 1. overview: one bar per tab */
+    const rows = Math.max(1, Math.ceil(data.length/2)), half = Math.ceil(data.length/2);
+    const pill = (d, k, side) => {
+      const c = TAB_COLORS[d.s.id];
+      const sub = d.mode==='summary'
+        ? `Summary · ${d.open.length} open${d.overdue.length?` · <b class="pOver">${d.overdue.length} overdue</b>`:''}${d.flagged.length?` · ${d.flagged.length} to discuss`:''}`
+        : `${d.flagged.length} to discuss`;
+      const allDone = d.flagged.length && d.flagged.every(i=>discussed.has(i.id));
+      return `<button class="pPill ${side} ${allDone?'done':''}" data-tab="${k}">
+        <span class="pTxt"><span class="pName">${esc(d.s.name)}</span><span class="pSub">${sub}</span></span>
+        <span class="pNum" style="--c:${c.accent}">${allDone?'✓':SECTION_ICON[d.s.id]||k+1}</span></button>`;
+    };
+    el.innerHTML = `<div class="pSlide">
+      <div class="pTop"><div class="pTitle">AGENDA</div><div class="pMeta">${fmtDate(ref)}</div></div>
+      ${data.length?`<div class="pGrid" style="--rows:${rows}"><div class="pCol">${data.slice(0,half).map((d,i)=>pill(d,i,'L')).join('')}</div><div class="pCol">${data.slice(half).map((d,i)=>pill(d,half+i,'R')).join('')}</div></div>`
+        :`<div class="pEmpty">Nothing on the agenda yet.</div>`}
+      ${nav('', 'Click a section to open it · → to start · Esc to exit')}
+    </div>`;
+  } else if(pres.idx===null){
+    /* 2. one slide per tab: summary and/or the items to discuss */
+    const d = data[pres.tab], c = TAB_COLORS[d.s.id];
+    const pill = (it, i) => { const n=displayName(it), isD=discussed.has(it.id);
+      return `<button class="pItem ${isD?'done':''}" data-item="${i}" style="--c:${c.accent}"><span class="pNum sm" style="--c:${c.accent}">${isD?'✓':i+1}</span>
+        <span class="pTxt"><span class="pIName">${esc(n.main)}${n.sub?` <span class="pCo">(${esc(n.sub)})</span>`:''}</span>
+        <span class="pSub">${statusChip(it.status)}${it.assignedTo?' · '+esc(it.assignedTo):''}${dueState(it,ref)==='overdue'?' · <b class="pOver">overdue</b>':''}${it.topic?' · '+esc(plain(it.topic)):''}</span></span></button>`; };
+    el.innerHTML = `<div class="pSlide">
+      <div class="pCard" style="--c:${c.accent};--ch:${c.head}">
+        <div class="pCardHead"><span class="pNum big" style="--c:${c.accent}">${SECTION_ICON[d.s.id]||pres.tab+1}</span>
+          <div class="pHeadTxt"><div class="pCardName">${esc(d.s.name)}</div><div class="pCardSub">${d.mode==='summary'?'Quick summary':''}${d.mode==='summary'&&d.flagged.length?' · ':''}${d.flagged.length?`${d.flagged.length} to discuss`:''}</div></div></div>
+        <div class="pTabBody ${d.mode==='summary'&&d.flagged.length?'two':''}">
+          ${d.mode==='summary'?`<div class="pSum">${summaryHtml(d, true)}</div>`:''}
+          ${d.flagged.length?`<div class="pDiscuss"><div class="pLbl">🗣 To discuss</div><div class="pItems">${d.flagged.map(pill).join('')}</div></div>`:''}
+        </div>
+      </div>
+      ${nav(`<button data-home>‹ Agenda</button><button data-tabstep="-1" ${pres.tab===0?'disabled':''}>‹ Prev section</button><button data-tabstep="1" ${pres.tab>=data.length-1?'disabled':''}>Next section ›</button>`,
+        `Section ${pres.tab+1} of ${data.length} · ${d.flagged.length?'click an item to open it · ':''}← → to move · Esc for the agenda`)}
+    </div>`;
+  } else {
+    /* 3. one item */
+    const d = data[pres.tab], it = d.flagged[pres.idx], nm = displayName(it), s = d.s, c = TAB_COLORS[s.id];
+    const steps = it.process||[], done = steps.filter(p=>p.done).length, nextStep = steps.find(p=>!p.done);
+    const isD = discussed.has(it.id), reasons = agendaReasons(it, ref);
+    el.innerHTML = `<div class="pSlide">
+      <div class="pCard" data-id="${esc(it.id)}" style="--c:${c.accent};--ch:${c.head}">
+        <div class="pCardHead">
+          <span class="pNum big" style="--c:${c.accent}">${isD?'✓':pres.idx+1}</span>
+          <div class="pHeadTxt"><div class="pCardName">${esc(nm.main)}${nm.sub?` <span class="pCo">(${esc(nm.sub)})</span>`:''}</div>
+            <div class="pCardSub">${icon(s.id,'small')} ${esc(s.name)}${it.type?' · '+esc(it.type):''} ${statusChip(it.status)}
+              ${reasons.map(r=>`<span class="reason ${r}">${r==='overdue'?'Overdue '+fmtShort(it.followUpDate):r==='due'?'Due today':'Stuck'}</span>`).join(' ')}</div></div>
+          <button class="pDisc ${isD?'on':''}" data-pdisc>${isD?'✓ Discussed':'Mark discussed'}</button>
+        </div>
+        <div class="pBody">
+          <div class="pMain">
+            ${it.topic?`<div class="pTopic">ℹ️ ${inl(it.topic)}</div>`:''}
+            ${steps.length?`<div class="pBlock">${progressBar(done, steps.length)}${nextStep?`<div class="pNext">Next step: <b>${inl(plain(nextStep.text).split('\n')[0])}</b></div>`:''}</div>`:''}
+            ${it.currentStatus?`<div class="pBlock"><div class="pLbl">📈 Current status</div><div class="pText">${rich(it.currentStatus)}</div></div>`:''}
+            ${(it.updates||[]).length?`<div class="pBlock"><div class="pLbl">🗓️ Recent updates</div>${(it.updates||[]).slice(-3).reverse().map(u=>`<div class="pUpd"><span class="pUd">${u.date?fmtShort(u.date):''}</span><div class="pText">${updLines(u)}</div></div>`).join('')}</div>`:''}
+          </div>
+          <div class="pSide">
+            <div class="pLbl">📌 Next action</div>
+            <input type="text" class="inl txt pIn" data-f="nextAction" value="${esc(it.nextAction)}" placeholder="Who / what">
+            <div class="pRow"><div><div class="pLbl">Who</div>${selectHtml('assignedTo', assignees, it.assignedTo, 'who')}</div>
+              <div><div class="pLbl">Follow-up</div><input type="date" class="inl date" data-f="followUpDate" value="${esc(it.followUpDate)}"></div></div>
+            <div class="pLbl" style="margin-top:12px">✏️ Meeting note</div>
+            <textarea class="inl newupd pNote" data-newupd rows="3" placeholder="Type a note, Enter saves it as an update"></textarea>
+          </div>
+        </div>
+      </div>
+      ${nav(`<button data-up>‹ ${esc(s.name)}</button><button data-step="-1" ${pres.idx===0?'disabled':''}>‹ Prev item</button><button data-step="1" ${pres.idx>=d.flagged.length-1?'disabled':''}>Next item ›</button>`,
+        `${esc(s.name)} · item ${pres.idx+1} of ${d.flagged.length} · ← → to move · Esc for the section`)}
+    </div>`;
+    bindInline(el);
+    el.querySelector('[data-pdisc]').onclick = ()=>toggleDiscussed(it.id, !isD);
+  }
+  el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ pres.tab=+b.dataset.tab; pres.idx=null; renderPresent(); });
+  el.querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>{ pres.idx=+b.dataset.item; renderPresent(); });
+  el.querySelectorAll('[data-open-id]').forEach(b=>b.onclick=()=>{ const d=data[pres.tab]; const i=d?d.flagged.findIndex(x=>x.id===b.dataset.openId):-1; if(i>=0){ pres.idx=i; renderPresent(); } });
+  el.querySelectorAll('[data-tabstep]').forEach(b=>b.onclick=()=>{ pres.tab+=+b.dataset.tabstep; renderPresent(); });
+  el.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{ pres.idx+=+b.dataset.step; renderPresent(); });
+  el.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>{ pres.tab=null; pres.idx=null; renderPresent(); });
+  el.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{ pres.idx=null; renderPresent(); });
+  el.querySelectorAll('[data-exit]').forEach(b=>b.onclick=presentClose);
+}
+function toggleDiscussed(id, on){
+  const ref = agendaOpts.date||todayStr(), set = new Set(LS.get(discussedKey(ref), []));
+  if(on) set.add(id); else set.delete(id);
+  LS.set(discussedKey(ref), [...set]);
+  const it = items.find(x=>x.id===id);
+  if(on && it && it.discuss) patchItem(id, x=>{ x.discuss=false; });   // discussed: clear the manual flag
+  else { if(view==='agenda') renderAgenda(); else renderPresent(); }
+}
+document.addEventListener('keydown', e=>{
+  if(!pres.open || modalOpen) return;
+  const a=document.activeElement; if(a && (a.tagName==='TEXTAREA' || (a.tagName==='INPUT' && a.type!=='checkbox') || a.tagName==='SELECT')) { if(e.key==='Escape') a.blur(); return; }
+  const data = agendaData(agendaOpts.date||todayStr());
+  const go = ()=>{ e.preventDefault(); renderPresent(); };
+  if(e.key==='Escape'){ e.stopImmediatePropagation(); if(pres.idx!==null){ pres.idx=null; go(); } else if(pres.tab!==null){ pres.tab=null; go(); } else presentClose(); }
+  else if(e.key==='ArrowRight'){
+    if(pres.tab===null){ if(data.length){ pres.tab=0; go(); } }
+    else if(pres.idx!==null){ if(pres.idx < data[pres.tab].flagged.length-1){ pres.idx++; go(); } }
+    else if(pres.tab < data.length-1){ pres.tab++; go(); }
+  }
+  else if(e.key==='ArrowLeft'){
+    if(pres.idx!==null){ if(pres.idx>0){ pres.idx--; go(); } }
+    else if(pres.tab!==null){ if(pres.tab>0){ pres.tab--; go(); } else { pres.tab=null; go(); } }
+  }
+}, true);
 
 /* ---------- boot ---------- */
 document.getElementById('settingsBtn').onclick=openSettings;
