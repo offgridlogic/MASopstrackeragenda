@@ -1,0 +1,188 @@
+/**
+ * MAS Operations Client Tracker & Agenda — Google Sheet backend
+ * ------------------------------------------------------------
+ * Paste this whole file into Extensions > Apps Script of a NEW Google Sheet.
+ * 1. Change ACCESS_KEY below to a long secret phrase (share it only with the team).
+ * 2. Run the "setup" function once (it creates the Items and Config tabs).
+ * 3. Deploy > New deployment > Web app
+ *      Execute as: Me      Who has access: Anyone
+ * 4. Copy the Web app URL into the tracker page's Settings, with the same key.
+ * Team members: edit the 'assignees' row in the Config tab (comma separated).
+ */
+
+const ACCESS_KEY = 'CHANGE-ME-to-a-long-secret-phrase';
+
+const SHEET_ITEMS = 'Items';
+const SHEET_CONFIG = 'Config';
+const HEADERS = [
+  'id', 'section', 'dateOfConcern', 'client', 'company', 'type', 'assignedTo',
+  'status', 'followUpDate', 'nextAction', 'process', 'updates', 'discuss',
+  'closed', 'createdAt', 'updatedAt', 'updatedBy', 'topic', 'details', 'currentStatus', 'freezone'
+];
+const DEFAULT_CONFIG = [
+  ['assignees', 'Maya, Ellaine, Leah, Kai, Cecille, Aziz, Elliot']
+];
+
+/** Run once from the Apps Script editor. */
+function setup() {
+  const ss = SpreadsheetApp.getActive();
+  let items = ss.getSheetByName(SHEET_ITEMS);
+  if (!items) items = ss.insertSheet(SHEET_ITEMS);
+  items.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]).setFontWeight('bold');
+  items.getRange(1, 1, items.getMaxRows(), HEADERS.length).setNumberFormat('@'); // keep dates as plain text
+  items.setFrozenRows(1);
+
+  let cfg = ss.getSheetByName(SHEET_CONFIG);
+  if (!cfg) {
+    cfg = ss.insertSheet(SHEET_CONFIG);
+    cfg.getRange(1, 1, 1, 2).setValues([['key', 'value (comma separated)']]).setFontWeight('bold');
+    cfg.getRange(2, 1, DEFAULT_CONFIG.length, 2).setValues(DEFAULT_CONFIG);
+    cfg.setColumnWidth(2, 700);
+  }
+}
+
+function doGet(e) {
+  try {
+    checkKey_(e.parameter.key);
+    return json_({ ok: true, items: readItems_(), config: readConfig_() });
+  } catch (err) {
+    return json_({ ok: false, error: String(err.message || err) });
+  }
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  try {
+    const body = JSON.parse(e.postData.contents);
+    checkKey_(body.key);
+    lock.waitLock(20000);
+    if (body.action === 'save') return json_(saveItem_(body.item, body.baseUpdatedAt));
+    if (body.action === 'saveMany') return json_(saveMany_(body.items));
+    if (body.action === 'delete') return json_(deleteItem_(body.id));
+    return json_({ ok: false, error: 'Unknown action' });
+  } catch (err) {
+    return json_({ ok: false, error: String(err.message || err) });
+  } finally {
+    try { lock.releaseLock(); } catch (x) {}
+  }
+}
+
+/* ---------- helpers ---------- */
+
+function checkKey_(key) {
+  if (ACCESS_KEY.indexOf('CHANGE-ME') === 0) throw new Error('Set ACCESS_KEY in Code.gs and redeploy.');
+  if (key !== ACCESS_KEY) throw new Error('Wrong access key.');
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function itemsSheet_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET_ITEMS);
+  if (!sh) throw new Error('Run the setup function first.');
+  return sh;
+}
+
+function cellText_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  return v === null || v === undefined ? '' : String(v);
+}
+
+function rowToItem_(row) {
+  const it = {};
+  HEADERS.forEach((h, i) => { it[h] = cellText_(row[i]); });
+  it.process = safeParse_(it.process, []);
+  it.updates = safeParse_(it.updates, []);
+  it.discuss = it.discuss === 'true';
+  it.closed = it.closed === 'true';
+  return it;
+}
+
+function itemToRow_(it) {
+  return HEADERS.map(h => {
+    const v = it[h];
+    if (h === 'process' || h === 'updates') return JSON.stringify(v || []);
+    if (h === 'discuss' || h === 'closed') return v ? 'true' : 'false';
+    return v === undefined || v === null ? '' : String(v);
+  });
+}
+
+function safeParse_(s, fallback) {
+  try { return s ? JSON.parse(s) : fallback; } catch (e) { return fallback; }
+}
+
+function readItems_() {
+  const sh = itemsSheet_();
+  const last = sh.getLastRow();
+  if (last < 2) return [];
+  return sh.getRange(2, 1, last - 1, HEADERS.length).getValues()
+    .filter(r => r[0])
+    .map(rowToItem_);
+}
+
+function readConfig_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET_CONFIG);
+  const out = {};
+  if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(r => {
+    if (r[0]) out[String(r[0]).trim()] = String(r[1]).split(',').map(s => s.trim()).filter(Boolean);
+  });
+  return out;
+}
+
+function findRow_(sh, id) {
+  const last = sh.getLastRow();
+  if (last < 2) return -1;
+  const ids = sh.getRange(2, 1, last - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(id)) return i + 2;
+  return -1;
+}
+
+function saveItem_(item, baseUpdatedAt) {
+  if (!item || !item.id) return { ok: false, error: 'Missing item id' };
+  const sh = itemsSheet_();
+  const rowNum = findRow_(sh, item.id);
+  if (rowNum > 0 && baseUpdatedAt) {
+    const current = rowToItem_(sh.getRange(rowNum, 1, 1, HEADERS.length).getValues()[0]);
+    if (current.updatedAt && current.updatedAt !== baseUpdatedAt) {
+      return { ok: false, conflict: true, current: current,
+        error: 'Someone else changed this item (' + (current.updatedBy || 'unknown') + '). Reload and try again.' };
+    }
+  }
+  item.updatedAt = new Date().toISOString();
+  const row = itemToRow_(item);
+  if (rowNum > 0) sh.getRange(rowNum, 1, 1, HEADERS.length).setValues([row]);
+  else sh.getRange(sh.getLastRow() + 1, 1, 1, HEADERS.length).setNumberFormat('@').setValues([row]);
+  return { ok: true, item: item };
+}
+
+/** Bulk upsert, used by Import. Items with an existing id are overwritten. */
+function saveMany_(list) {
+  if (!Array.isArray(list)) return { ok: false, error: 'items must be a list' };
+  const sh = itemsSheet_();
+  const last = sh.getLastRow();
+  const ids = last < 2 ? [] : sh.getRange(2, 1, last - 1, 1).getValues().map(r => String(r[0]));
+  const now = new Date().toISOString();
+  const append = [];
+  list.forEach(it => {
+    if (!it || !it.id) return;
+    it.updatedAt = now;
+    const row = itemToRow_(it);
+    const idx = ids.indexOf(String(it.id));
+    if (idx >= 0) sh.getRange(idx + 2, 1, 1, HEADERS.length).setValues([row]);
+    else append.push(row);
+  });
+  if (append.length) {
+    const start = sh.getLastRow() + 1;
+    sh.getRange(start, 1, append.length, HEADERS.length).setNumberFormat('@').setValues(append);
+  }
+  return { ok: true, count: list.length };
+}
+
+function deleteItem_(id) {
+  const sh = itemsSheet_();
+  const rowNum = findRow_(sh, id);
+  if (rowNum > 0) sh.deleteRow(rowNum);
+  return { ok: true };
+}
