@@ -95,7 +95,20 @@ tr.closed td{opacity:.55}
 .box{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:14px}
 .box h4{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .checkRow{display:flex;align-items:center;gap:8px;padding:3px 0}
-.checkRow input[type=text]{flex:1;border:1px solid transparent;border-radius:6px;padding:4px 6px}
+.checkRow input[type=text],.checkRow textarea{flex:1;border:1px solid transparent;border-radius:6px;padding:4px 6px;font:inherit;resize:none;overflow:hidden;line-height:1.4}
+.checkRow{align-items:flex-start}.checkRow input[type=checkbox]{margin-top:7px}.checkRow .x{margin-top:3px}
+.checkRow textarea:hover,.checkRow textarea:focus{border-color:var(--line);outline:none}
+.checkRow.done textarea{text-decoration:line-through;color:var(--muted)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:60;background:#1f2328;color:#fff;border-radius:10px;padding:10px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:90vw;font-size:13.5px}
+.toast .btn{background:#fff;color:var(--ink)}
+.pbar{display:flex;align-items:center;gap:8px;margin:8px 0 2px;font-size:12px;color:var(--muted);font-weight:600}
+.pbarTrack{flex:1;height:8px;background:#eceef1;border-radius:5px;overflow:hidden;min-width:60px}
+.pbarFill{height:100%;background:#e0a800;border-radius:5px}
+.pbar.full .pbarFill{background:#2e7d32}.pbar.full{color:#2e7d32}
+.aProg{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.aProg .pbar{margin:2px 0;width:260px}
+.rowBtns{display:flex;gap:4px;margin:4px 0 2px;flex-wrap:wrap}
+.mini{border:1px solid var(--line);background:#fff;border-radius:6px;font-size:11px;padding:1px 7px;cursor:pointer;color:var(--muted)}
+.mini:hover{color:var(--accent);border-color:var(--accent)}
 .checkRow input[type=text]:hover,.checkRow input[type=text]:focus{border-color:var(--line)}
 .checkRow.done input[type=text]{text-decoration:line-through;color:var(--muted)}
 .x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:16px}
@@ -246,18 +259,30 @@ const SECTIONS = [
 ];
 /* Process checklist templates: by type first, otherwise by section id. */
 const TEMPLATES = {
+  /* Company & Visa Setup */
   'accounting & tax': ['group chat created','monthly agreed fee: (enter amount)','KYC Documents',
     'Services Agreement: (w/o Audit | w/ Audit | custom)','Stripe subscription link'],
   'company & visa': ['WA group chat created','Setup fee: (enter amount)','KYC Documents','Company Formation Service Agreement',
     'Company Documents Issued','Evisa: submitted','Dubai arrival date: (enter confirmed/tentative date)','Medical and Biometrics',
     'Residence Visa','EID','Convert SIM','CIT Registration: (90 days deadline)','Bank Setup'],
+  'new visa': ['WA group chat created','Visa fee: (enter amount)','KYC Documents','Evisa: submitted',
+    'Dubai arrival date: (enter confirmed/tentative date)','Medical and Biometrics','Residence Visa','EID'],          // DRAFT
+  'new company only': ['WA group chat created','Setup fee: (enter amount)','KYC Documents','Company Formation Service Agreement',
+    'Company Documents Issued','CIT Registration: (90 days deadline)','Bank Setup'],                                   // DRAFT
+  'leads': ['Enquiry received','Discovery call','Proposal / fees sent','Follow up','Decision: (go / no go)'],          // DRAFT
+  /* Renewals & Amendments */
   'Renewal - Company': ['payment','submitted','renewed license and lease agreement issued','eEstablishment Card'],
+  'Renewal - Visa': ['payment','submitted','Medical and Biometrics','Residence Visa renewed','EID'],                    // DRAFT
   'Amendment - Salary': ['fee paid','submitted','document issued'],
-  'New Work Permit': ['fee paid','visa update +1','new work permit application submitted','Employment Contract'],
+  'Amendment - Company': ['fee paid','prepared','submitted','amended documents issued'],                               // DRAFT
+  'Amendment - Visa': ['fee paid','submitted','amended visa issued','EID'],                                            // DRAFT
+  'New Work Permit': ['fee paid','visa update +1','new work permit application submitted','Employment Contract issued'],
+  'Return Permit': ['payment','submitted','issued'],
+  /* Tabs without types */
   closure: ['Fee: AED (amount) - PENDING/PAID','Visa cancellation','Immigration Card cancellation','Liquidation Report',
     'Meydan company cancellation submission: (date)','After Freezone announcement resubmission date: (date)',
     'Company Cancellation documents issued','CT & VAT deregistration'],
-  onboarding: ['Signed and Subscribed','Bank Access','Accounting system/s set up','Tax (FTA) set up','Bookkeeping tasks started'],
+  onboarding: ['Signed and Subscribed:','Bank Access?','Accounting system/s set up?','Tax (FTA) Set up?','Bookkeeping tasks started?'],
 };
 const DEFAULT_ASSIGNEES = ['Maya','Ellaine','Leah','Kai','Cecille','Aziz','Elliot'];
 /* ===================================================================== */
@@ -270,7 +295,7 @@ let settings = LS.get('masTracker.settings', { url:'', key:'', name:'' });
 let items = [];
 let assignees = DEFAULT_ASSIGNEES.slice();
 let view = LS.get('masTracker.view', 'setup');
-let filters = { q:'', who:'', status:'', showClosed:false, showDoneSteps:false };
+let filters = { q:'', who:'', status:'', showClosed:false, showDoneSteps:LS.get('masTracker.hideTicked',false)?false:true };
 let agendaOpts = Object.assign({ date: todayStr(), overdue:true, stuck:true, flagged:true, allOpen:false, group:'section', sections:SECTIONS.map(s=>s.id) },
   LS.get('masTracker.agenda', {}));
 let lastSync = null, syncError = '';
@@ -482,13 +507,19 @@ function bindInline(root){
       el.onblur = commit;
     }
   });
-  root.querySelectorAll('[data-step]').forEach(cb=>cb.onchange=()=>patchItem(idOf(cb), it=>{ it.process[+cb.dataset.step].done = cb.checked; }));
+  root.querySelectorAll('[data-step]').forEach(cb=>cb.onchange=()=>{
+    const id=idOf(cb), i=+cb.dataset.step, v=cb.checked;
+    patchItem(id, it=>{ it.process[i].done = v; });
+    const cur=items.find(x=>x.id===id); const name=cur&&cur.process[i]?cur.process[i].text:'step';
+    toast(`${v?'Ticked':'Unticked'}: ${name}`, 'Undo', ()=>patchItem(id, it=>{ it.process[i].done = !v; }));
+  });
   root.querySelectorAll('[data-plus]').forEach(b=>b.onclick=()=>patchItem(idOf(b), it=>{ it.followUpDate = addDays(it.followUpDate, +b.dataset.plus); }));
   root.querySelectorAll('[data-newupd]').forEach(inp=>inp.onkeydown=e=>{
     if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); const v=inp.value.trim(); if(!v) return; const id=idOf(inp); inp.value=''; inp.blur();
       patchItem(id, it=>{ it.updates = (it.updates||[]).concat([{date:todayStr(), by:settings.name||'', text:v}]); }); }
   });
   root.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEditor(items.find(i=>i.id===idOf(b))));
+  root.querySelectorAll('[data-dup]').forEach(b=>b.onclick=()=>duplicateItem(items.find(i=>i.id===idOf(b))));
   root.querySelectorAll('[data-next]').forEach(b=>b.onclick=()=>createNext(items.find(i=>i.id===idOf(b))));
 }
 
@@ -531,14 +562,14 @@ function renderSection(){
       <select id="fwho"><option value="">All people</option>${assignees.map(a=>`<option ${filters.who===a?'selected':''}>${esc(a)}</option>`).join('')}</select>
       <select id="fst"><option value="">All statuses</option>${statuses.map(a=>`<option ${filters.status===a?'selected':''}>${esc(a)}</option>`).join('')}</select>
       <label class="toggle"><input type="checkbox" id="fclosed" ${filters.showClosed?'checked':''}> Show finished (${esc(sec.done.join(', '))})</label>
-      <label class="toggle"><input type="checkbox" id="fsteps" ${filters.showDoneSteps?'checked':''}> Show ticked steps</label>
+      <label class="toggle"><input type="checkbox" id="fsteps" ${filters.showDoneSteps?'':'checked'}> Hide ticked steps</label>
       <span class="company" style="margin-left:auto">${list.length} shown</span>
     </div>
     ${tableHtml(list, { sec })}
   `;
   document.getElementById('addBtn').onclick = ()=>openEditor(null, sec.id);
   const f = (id,key,ev='input',val=e=>e.target.value)=>{ document.getElementById(id).addEventListener(ev,e=>{ filters[key]=val(e); renderSection(); if(id==='fq'){ const x=document.getElementById('fq'); x.focus(); x.setSelectionRange(x.value.length,x.value.length);} }); };
-  f('fq','q'); f('fwho','who','change'); f('fst','status','change'); f('fclosed','showClosed','change',e=>e.target.checked); f('fsteps','showDoneSteps','change',e=>e.target.checked);
+  f('fq','q'); f('fwho','who','change'); f('fst','status','change'); f('fclosed','showClosed','change',e=>e.target.checked); f('fsteps','showDoneSteps','change',e=>{ LS.set('masTracker.hideTicked', e.target.checked); return !e.target.checked; });
   bindInline(main);
   bindBanner();
 }
@@ -555,17 +586,23 @@ function tableHtml(list, { sec, mixed }){
       ${list.map(it=>rowHtml(it,{hasType,hasFz,mixed})).join('')}</tbody></table>`;
 }
 
+function progressBar(done, total){
+  const pct = Math.round(done/total*100);
+  return `<div class="pbar ${pct===100?'full':''}" title="${done} of ${total} steps done"><div class="pbarTrack"><div class="pbarFill" style="width:${pct}%"></div></div><span>${done}/${total} · ${pct}%</span></div>`;
+}
 function processHtml(it, showDone){
   const steps = it.process||[], done = steps.filter(p=>p.done).length;
   let h = '';
   if(it.topic) h += `<div class="topic">ℹ️ ${esc(it.topic)}</div>`;
   if(it.details) h += `<div class="details">${esc(it.details)}</div>`;
   if(steps.length){
-    h += `<div class="progress">${done}/${steps.length} done${!showDone&&done?' · ticked steps hidden':''}</div><div class="proc">`;
+    if(!showDone&&done) h += `<div class="progress">${done} ticked step${done>1?'s':''} hidden</div>`;
+    h += `<div class="proc">`;
     steps.forEach((p,i)=>{ if(p.done && !showDone) return;
       h += `<label class="pstep ${p.done?'done':''}"><input type="checkbox" data-step="${i}" ${p.done?'checked':''}><span>${esc(p.text)}</span></label>`; });
     h += '</div>';
   }
+  if(steps.length) h += progressBar(done, steps.length);
   if(it.currentStatus) h += `<div class="cur"><b>📈 Current status</b><div>${esc(it.currentStatus)}</div></div>`;
   return h;
 }
@@ -576,8 +613,7 @@ function selectHtml(field, options, cur, cls){
 function followHtml(it){
   const ds = dueState(it);
   return `<input type="date" class="inl date ${ds}" data-f="followUpDate" value="${esc(it.followUpDate)}">
-    ${ds?`<div class="dueLbl ${ds}">${ds==='overdue'?'Overdue':'Due today'}</div>`:''}
-    <div class="plus"><button data-plus="1" title="Push follow-up 1 day">+1d</button><button data-plus="3" title="Push 3 days">+3d</button><button data-plus="7" title="Push 1 week">+1w</button></div>`;
+    ${ds?`<div class="dueLbl ${ds}">${ds==='overdue'?'Overdue':'Due today'}</div>`:''}`;
 }
 function rowHtml(it, { hasType, hasFz, mixed }){
   const sec = sectionById(it.section);
@@ -587,7 +623,7 @@ function rowHtml(it, { hasType, hasFz, mixed }){
   const nextExists = rule && items.some(x=>x.id===nextId(it));
   return `<tr class="row ${isDone(it)?'closed':''}" data-id="${esc(it.id)}">
     <td class="date">${mixed?`<div class="secTag">${esc(sec.name)}</div>`:''}${fmtDate(it.dateOfConcern)}</td>
-    <td><div class="client">${esc(n.main)} <button class="edit" data-edit title="Open full editor">✎</button></div>${n.sub?`<div class="company">(${esc(n.sub)})</div>`:''}
+    <td><div class="client">${esc(n.main)} </div><div class="rowBtns"><button class="mini" data-edit title="Open the full editor">⤢ Expand</button><button class="mini" data-dup title="New item with the same client and a blank checklist">⧉ Duplicate</button></div>${n.sub?`<div class="company">(${esc(n.sub)})</div>`:''}
       ${isFlagged(it)?`<div style="margin-top:4px"><span class="chip flag">🗣 ${esc(sec.discussLabel||'discuss')}</span></div>`:''}
       ${rule?(nextExists?`<div class="moved">✓ In ${esc(sectionById(rule.section).name)}</div>`:`<button class="btn small nextBtn" data-next>→ ${esc(rule.label)}</button>`):''}</td>
     ${hasType?`<td>${typeChip(it.type,it.section)}</td>`:''}
@@ -631,12 +667,21 @@ function banner(){
 function bindBanner(){ document.querySelectorAll('[data-open-settings]').forEach(a=>a.onclick=e=>{e.preventDefault();openSettings();}); }
 
 /* ---------- editor ---------- */
-function openEditor(item, sectionId){
+function duplicateItem(src){
+  if(!src) return;
+  const t = templateFor(src.section, src.type);
+  openEditor(null, src.section, {
+    client:src.client, company:src.company, type:src.type, assignedTo:src.assignedTo, freezone:src.freezone||'', topic:src.topic||'',
+    process: (t || (src.process||[]).map(p=>p.text)).map(x=>({text:x,done:false})),
+    _copyOf: displayName(src).main });
+}
+function openEditor(item, sectionId, prefill){
   const isNew = !item;
   const it = isNew ? { id:uid(), section:sectionId, dateOfConcern:todayStr(), client:'', company:'', type:'', assignedTo:'',
       status:'', followUpDate:'', nextAction:'', topic:'', details:'', currentStatus:'', freezone:'',
       process: (templateFor(sectionId,'')||[]).map(t=>({text:t,done:false})), updates:[], discuss:false, closed:false, createdAt:new Date().toISOString() }
     : JSON.parse(JSON.stringify(item));
+  const copyOf = prefill && prefill._copyOf; if(prefill){ delete prefill._copyOf; Object.assign(it, prefill); }
   ['topic','details','currentStatus','freezone','nextAction'].forEach(k=>{ if(it[k]==null) it[k]=''; });
   const base = isNew ? '' : item.updatedAt;
   let sec = sectionById(it.section);
@@ -656,14 +701,14 @@ function openEditor(item, sectionId){
       <label class="span2">📌 Next action (who / what)<input id="e_next" value="${esc(it.nextAction)}" placeholder="e.g. Ellaine to follow up on payment"></label>
       <label class="span4">ℹ️ ${esc(sec.topicLabel||'Topic / process name (optional)')}<input id="e_topic" value="${esc(it.topic)}"></label>`;
   root.innerHTML = `<div class="overlay" id="ov"><div class="modal" role="dialog" aria-modal="true">
-    <h3>${isNew?'New item':'Edit item'} · <span id="secName">${esc(sec.name)}</span></h3>
+    <h3>${isNew?(copyOf?'Copy of '+esc(copyOf):'New item'):'Edit item'} · <span id="secName">${esc(sec.name)}</span></h3>
     <div class="form" id="formFields">${fields()}</div>
     <div class="box"><h4>${esc(sec.processLabel||'Process')}</h4>
       <textarea id="e_details" class="ta" rows="2" placeholder="Notes / description (optional)">${esc(it.details)}</textarea>
       <div id="procList"></div>
       <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
         <button class="btn small" id="addStep">+ Add step</button>
-        <button class="btn small" id="useTpl">Load template</button>
+        <button class="btn small" id="useTpl">Add missing template steps</button>
       </div>
       <label class="lbl">📈 Current status<textarea id="e_cur" class="ta" rows="2">${esc(it.currentStatus)}</textarea></label>
     </div>
@@ -675,7 +720,7 @@ function openEditor(item, sectionId){
       <label class="toggle"><input type="checkbox" id="e_discuss" ${it.discuss?'checked':''}> 🗣 <span id="discussLbl">${esc(sec.discussLabel||'Discuss in next meeting')}</span></label>
       <label class="toggle"><input type="checkbox" id="e_closed" ${it.closed?'checked':''}> Archive</label>
       <span class="spacer"></span>
-      ${isNew?'':'<button class="btn danger" id="delBtn">Delete</button>'}
+      ${isNew?'':'<button class="btn danger" id="delBtn">Delete</button><button class="btn" id="dupBtn" title="Make a new item with the same client and a blank checklist">⧉ Duplicate</button>'}
       <button class="btn" id="cancelBtn">Cancel</button>
       <button class="btn primary" id="saveBtn">Save</button>
     </div>
@@ -689,16 +734,20 @@ function openEditor(item, sectionId){
       assignedTo:val('e_who'), status:val('e_status'), followUpDate:val('e_fu'), nextAction:val('e_next').trim(), topic:val('e_topic').trim() });
   }
   function bindFields(){
-    if($('e_type')) $('e_type').onchange=()=>{ if(!it.process.length || it.process.every(p=>!p.done)) { const t=templateFor(it.section,$('e_type').value); if(t){ it.process=t.map(x=>({text:x,done:false})); drawProc(); } } };
+    if($('e_type')) $('e_type').onchange=()=>{ const t=templateFor(it.section,$('e_type').value); if(!t) return;
+      if(!it.process.length || it.process.every(p=>!p.done && !p.text.trim()) || isNew) { it.process=t.map(x=>({text:x,done:false})); drawProc(); }
+      else toast('This item already has steps.', 'Replace with blank template', ()=>{ it.process=t.map(x=>({text:x,done:false})); drawProc(); }); };
     $('e_section').onchange=()=>{ readFields(); it.section=$('e_section').value; sec=sectionById(it.section);
       $('formFields').innerHTML=fields(); $('secName').textContent=sec.name; $('discussLbl').textContent=sec.discussLabel||'Discuss in next meeting'; bindFields(); };
   }
   function drawProc(){
     $('procList').innerHTML = it.process.map((p,i)=>`<div class="checkRow ${p.done?'done':''}">
-      <input type="checkbox" data-i="${i}" ${p.done?'checked':''}><input type="text" data-t="${i}" value="${esc(p.text)}"><button class="x" data-del="${i}" title="Remove">×</button></div>`).join('')
+      <input type="checkbox" data-i="${i}" ${p.done?'checked':''}><textarea rows="1" data-t="${i}">${esc(p.text)}</textarea><button class="x" data-dupstep="${i}" title="Duplicate this step">⧉</button><button class="x" data-del="${i}" title="Remove">×</button></div>`).join('')
       || '<div style="color:var(--muted);font-size:13px;padding:4px 0">No steps.</div>';
     $('procList').querySelectorAll('[data-i]').forEach(c=>c.onchange=()=>{ it.process[c.dataset.i].done=c.checked; drawProc(); });
-    $('procList').querySelectorAll('[data-t]').forEach(c=>c.oninput=()=>{ it.process[c.dataset.t].text=c.value; });
+    const grow = c=>{ c.style.height='auto'; c.style.height=c.scrollHeight+'px'; };
+    $('procList').querySelectorAll('[data-t]').forEach(c=>{ grow(c); c.oninput=()=>{ it.process[c.dataset.t].text=c.value; grow(c); }; });
+    $('procList').querySelectorAll('[data-dupstep]').forEach(c=>c.onclick=()=>{ const i=+c.dataset.dupstep; it.process.splice(i+1,0,{text:it.process[i].text,done:false}); drawProc(); const t=$('procList').querySelector(`[data-t="${i+1}"]`); t.focus(); t.setSelectionRange(t.value.length,t.value.length); });
     $('procList').querySelectorAll('[data-del]').forEach(c=>c.onclick=()=>{ it.process.splice(+c.dataset.del,1); drawProc(); });
   }
   function drawLog(){
@@ -718,6 +767,7 @@ function openEditor(item, sectionId){
   $('newUpd').onkeydown=e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); addUpdate(); } };
   $('cancelBtn').onclick=closeModal;
   $('ov').onclick=e=>{ if(e.target.id==='ov') closeModal(); };
+  if(!isNew) $('dupBtn').onclick=()=>{ closeModal(); duplicateItem(item); };
   if(!isNew) $('delBtn').onclick=async()=>{ if(!confirmInline($('delBtn'),'Click again to delete')) return;
     const r=await api.remove(it.id); if(r.ok){ items=items.filter(x=>x.id!==it.id); closeModal(); render(); } else alertBox(r.error); };
   $('saveBtn').onclick=async()=>{
@@ -733,6 +783,13 @@ function openEditor(item, sectionId){
       else { alertBox(r.error||'Save failed'); $('saveBtn').disabled=false; $('saveBtn').textContent='Save'; }
     }catch(e){ alertBox('Save failed: '+e.message); $('saveBtn').disabled=false; $('saveBtn').textContent='Save'; }
   };
+}
+function toast(msg, actionLabel, fn){
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const div=document.createElement('div'); div.className='toast';
+  div.innerHTML=`<span>${esc(msg)}</span>${actionLabel?`<button class="btn small">${esc(actionLabel)}</button>`:''}`;
+  if(actionLabel) div.querySelector('button').onclick=()=>{ div.remove(); fn(); };
+  document.body.appendChild(div); setTimeout(()=>div.remove(), 7000);
 }
 function closeModal(){ document.getElementById('modalRoot').innerHTML=''; modalOpen=false; }
 function confirmInline(btn,msg){ if(btn.dataset.armed){ return true; } btn.dataset.armed='1'; const old=btn.textContent; btn.textContent=msg||'Click again to confirm'; setTimeout(()=>{ delete btn.dataset.armed; btn.textContent=old; },3000); return false; }
@@ -818,14 +875,14 @@ function renderAgenda(){
       <div class="line1">
         <label class="discBox noprint" title="Mark as discussed"><input type="checkbox" data-disc ${isD?'checked':''}> Discussed</label>
         <b>${esc(n.main)}</b>${n.sub?`<span class="company">(${esc(n.sub)})</span>`:''}
-        <button class="edit noprint" data-edit title="Open full editor">✎</button>
+        <button class="edit noprint" data-edit title="Expand: open the full editor">⤢</button>
         ${reasons.map(r=>`<span class="reason ${r}">${label[r]}${r==='overdue'||r==='due'?' '+fmtShort(it.followUpDate):''}</span>`).join('')}
         ${statusChip(it.status)} ${it.type?`<span class="company">· ${esc(it.type)}</span>`:''}</div>
       <div class="line2">
         ${it.topic?`ℹ️ ${esc(it.topic)}<br>`:''}
         ${it.nextAction?`<span class="printonly">📌 <b>${esc(it.nextAction)}</b>${it.assignedTo?' · '+esc(it.assignedTo):''}${it.followUpDate?` · follow up ${fmtShort(it.followUpDate)}`:''}<br></span>`:''}
+        ${steps.length?`<div class="aProg">${progressBar(done, steps.length)}${nextStep?`<span class="company">next: ${esc(nextStep.text)}</span>`:''}</div>`:''}
         ${it.currentStatus?`📈 ${esc(firstLines(it.currentStatus,2))}<br>`:''}
-        ${steps.length?`Process ${done}/${steps.length}${nextStep?` · next: ${esc(nextStep.text)}`:''}<br>`:''}
         ${last?`<span class="company">Last update${last.date?' '+fmtShort(last.date):''}${last.by?', '+esc(last.by):''}: ${esc(firstLines(last.text,2))}</span>`:''}
       </div>
       <div class="aCtl noprint">
