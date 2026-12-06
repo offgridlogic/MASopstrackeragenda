@@ -330,6 +330,10 @@ const LS = {
   set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
 };
 let settings = LS.get('masTracker.settings', { url:'', key:'', name:'' });
+/* Google gives MAS work accounts a ".../a/macros/<company domain>/s/..." link that only opens when logged in.
+   The plain ".../macros/s/..." link is the one the page can use, so convert it automatically. */
+function cleanUrl(u){ return String(u||'').trim().replace(/\/a\/macros\/[^/]+\/s\//, '/macros/s/'); }
+if(settings.url && cleanUrl(settings.url)!==settings.url){ settings.url=cleanUrl(settings.url); LS.set('masTracker.settings', settings); }
 let items = [];
 let assignees = DEFAULT_ASSIGNEES.slice();
 let view = LS.get('masTracker.view', 'setup');
@@ -956,7 +960,7 @@ function openSettings(){
         : `✓ Added ${added} missing item${added===1?'':'s'}. Skipped ${skipped} already in the tracker (your edits on those are kept).`);
     }catch(err){ msg('⚠ '+esc(err.message)); }
   };
-  $('saveS').onclick=()=>{ settings={ name:$('s_name').value.trim(), url:$('s_url').value.trim(), key:$('s_key').value }; LS.set('masTracker.settings',settings); closeModal(); items=[]; lastSync=null; load(); };
+  $('saveS').onclick=()=>{ settings={ name:$('s_name').value.trim(), url:cleanUrl($('s_url').value), key:$('s_key').value.trim() }; LS.set('masTracker.settings',settings); closeModal(); items=[]; lastSync=null; load(); };
 }
 
 /* ---------- agenda ---------- */
