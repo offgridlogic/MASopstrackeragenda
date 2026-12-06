@@ -112,7 +112,7 @@ tr.closed td{opacity:.55}
 .pbar.full .pbarFill{background:#2e7d32}.pbar.full{color:#2e7d32}
 .aProg{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.aProg .pbar{margin:2px 0;width:260px}
 .newTag{display:inline-block;font-size:10.5px;font-weight:700;color:#0b4f8a;background:#e3eefb;border-radius:5px;padding:1px 6px;margin-bottom:4px;letter-spacing:.02em}
-.rowBtns{display:flex;gap:4px;margin:4px 0 2px;flex-wrap:wrap}
+.rowBtns{display:flex;gap:4px;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);flex-wrap:wrap}
 .mini{border:1px solid var(--line);background:#fff;border-radius:6px;font-size:11px;padding:1px 7px;cursor:pointer;color:var(--muted)}
 .mini:hover{color:var(--accent);border-color:var(--accent)}
 .checkRow input[type=text]:hover,.checkRow input[type=text]:focus{border-color:var(--line)}
@@ -722,9 +722,10 @@ function rowHtml(it, { hasType, hasFz, mixed }){
   const nextExists = rule && items.some(x=>x.id===nextId(it));
   return `<tr class="row ${isDone(it)?'closed':''}" data-id="${esc(it.id)}">
     <td class="date">${mixed?`<div class="secTag" style="${tabStyle(sec.id)};color:var(--tc);background:var(--tt)">${esc(sec.name)}</div>`:''}${fmtDate(it.dateOfConcern)}</td>
-    <td>${isNewUndated(it)?'<div class="newTag">NEW · set a follow-up date</div>':''}<div class="client">${esc(n.main)} </div><div class="rowBtns"><button class="mini" data-edit title="Open the full editor">⤢ Expand</button><button class="mini" data-dup title="New item with the same client and a blank checklist">⧉ Duplicate</button></div>${n.sub?`<div class="company">(${esc(n.sub)})</div>`:''}
-      ${isFlagged(it)?`<div style="margin-top:4px"><span class="chip flag">🗣 ${esc(sec.discussLabel||'discuss')}</span></div>`:''}
-      ${rule?(nextExists?`<div class="moved">✓ In ${esc(sectionById(rule.section).name)}</div>`:`<button class="btn small nextBtn" data-next>→ ${esc(rule.label)}</button>`):''}</td>
+    <td class="ncell">${isNewUndated(it)?'<div class="newTag">NEW · set a follow-up date</div>':''}<div class="client">${esc(n.main)}</div>${n.sub?`<div class="company">(${esc(n.sub)})</div>`:''}
+      ${isFlagged(it)?`<div style="margin-top:6px"><span class="chip flag">🗣 ${esc(sec.discussLabel||'discuss')}</span></div>`:''}
+      ${rule?(nextExists?`<div class="moved">✓ In ${esc(sectionById(rule.section).name)}</div>`:`<button class="btn small nextBtn" data-next>→ ${esc(rule.label)}</button>`):''}
+      <div class="rowBtns"><button class="mini" data-edit title="Open the full editor">⤢ Expand</button><button class="mini" data-dup title="New item with the same client and a blank checklist">⧉ Duplicate</button></div></td>
     ${hasType?`<td>${typeChip(it.type,it.section)}</td>`:''}
     ${hasFz?`<td>${esc(it.freezone)}</td>`:''}
     <td>${selectHtml('assignedTo', assignees, it.assignedTo, 'who')}</td>
