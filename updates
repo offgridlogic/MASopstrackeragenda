@@ -1,188 +1,704 @@
-/**
- * MAS Operations Client Tracker & Agenda — Google Sheet backend
- * ------------------------------------------------------------
- * Paste this whole file into Extensions > Apps Script of a NEW Google Sheet.
- * 1. Change ACCESS_KEY below to a long secret phrase (share it only with the team).
- * 2. Run the "setup" function once (it creates the Items and Config tabs).
- * 3. Deploy > New deployment > Web app
- *      Execute as: Me      Who has access: Anyone
- * 4. Copy the Web app URL into the tracker page's Settings, with the same key.
- * Team members: edit the 'assignees' row in the Config tab (comma separated).
- */
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAS Operations Client Tracker &amp; Agenda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f7f9; --card:#fff; --ink:#1f2328; --muted:#6b7280; --line:#e5e7eb;
+  --head:#fff2cc; --headInk:#7a4b00; --accent:#b45f06; --teal:#1f5f6b; --red:#c0392b; --green:#2e7d32;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+button,input,select,textarea{font:inherit}
+header.top{background:#fff;border-bottom:1px solid var(--line);padding:14px 22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header.top h1{font-size:18px;margin:0;font-weight:700}
+header.top .sync{color:var(--muted);font-size:12px}
+header.top .spacer{flex:1}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{background:#f3f4f6}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{filter:brightness(.95)}
+.btn.danger{color:var(--red)}
+.btn.small{padding:4px 9px;font-size:12px}
+nav.tabs{display:flex;gap:4px;padding:10px 22px 0;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--line)}
+nav.tabs button{border:0;background:none;padding:10px 14px;cursor:pointer;border-bottom:3px solid transparent;color:var(--muted);font-weight:500}
+nav.tabs button.active{color:var(--ink);border-bottom-color:var(--accent)}
+nav.tabs .count{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:#eef0f3;font-size:12px;text-align:center}
+nav.tabs .agendaTab{margin-left:auto;color:var(--teal)}
+main{padding:18px 22px 60px}
+.banner{background:#fff7e0;border:1px solid #f3d98b;border-radius:8px;padding:10px 14px;margin-bottom:14px}
+.banner.err{background:#fdecea;border-color:#f5c2bd}
+.sectionHead{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.sectionHead h2{margin:0;font-size:26px;color:var(--accent);border-left:4px solid var(--accent);padding-left:10px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.filters input,.filters select{border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:#fff}
+table.grid{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line)}
+table.grid th{background:var(--head);color:var(--headInk);font-weight:600;text-align:left;padding:9px 10px;font-size:13px;border-bottom:2px solid #f1dc95;white-space:nowrap}
+table.grid td{padding:10px;vertical-align:top;border-bottom:2px solid #fbeaa9}
+table.grid tr.row{cursor:pointer}
+table.grid tr.row:hover td{background:#fffdf3}
+tr.closed td{opacity:.55}
+.client{font-weight:700}
+.company{color:var(--muted)}
+.chip{display:inline-block;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:600;white-space:nowrap}
+.chip.type.t0{background:var(--teal);color:#fff}
+.chip.type.t1{background:#f9cb9c;color:#7a3e00}
+.chip.type.t2{background:#d9d2e9;color:#3f2a6b}
+.chip.type.t3{background:#c9e4de;color:#1d4d43}
+.chip.who{background:#fce8b2;color:#7a5200}
+.chip.flag{background:#e8f0fe;color:#1a56c4}
+.st{background:#eef0f3;color:#374151}
+.st-amber{background:#fce8b2;color:#7a5200}
+.st-blue{background:#cfe2f3;color:#0b4f8a}
+.st-purple{background:#e6d6f2;color:#5b2a86}
+.st-red{background:#f4cccc;color:#8a1c1c}
+.st-green{background:#d9ead3;color:#1e5d1e}
+.chip.st{white-space:normal;max-width:180px}
+.secNote{color:var(--muted);font-size:13px;max-width:720px;line-height:1.4}
+.topic{font-weight:600;font-size:13px;margin-bottom:3px}
+.details{font-size:13px;white-space:pre-line;margin-bottom:4px;color:#374151}
+.cur{margin-top:6px;font-size:13px;background:#f6f9fc;border-radius:6px;padding:5px 7px}
+.cur div{white-space:pre-line}
+.upd .u{white-space:pre-line;margin-bottom:4px;max-height:7.5em;overflow:hidden}
+.pre{white-space:pre-line}
+.ta{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;resize:vertical;margin-bottom:6px}
+.lbl{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600;margin-top:8px}
+.addLog textarea{flex:1;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;resize:vertical}
+.proc{margin:0;padding-left:16px;font-size:13px}
+.proc li.done{text-decoration:line-through;color:var(--muted)}
+.progress{font-size:12px;color:var(--muted);margin-bottom:3px}
+.date{white-space:nowrap;font-weight:600}
+.overdue{color:var(--red)}
+.due{color:#b06d00}
+.upd{font-size:13px}
+.upd .d{color:var(--muted);font-size:12px}
+.next{margin-top:6px;font-weight:600;font-size:13px}
+.next:before{content:"📌 "}
+.empty{padding:40px;text-align:center;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:8px}
+/* modal */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto;z-index:20}
+.modal{background:#fff;border-radius:12px;width:min(900px,100%);padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal h3{margin:0 0 14px;font-size:18px}
+.form{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600}
+.form input,.form select,.form textarea{border:1px solid var(--line);border-radius:8px;padding:7px 9px;color:var(--ink);font-weight:400;font-size:14px}
+.span2{grid-column:span 2}.span4{grid-column:span 4}
+.box{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:14px}
+.box h4{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.checkRow{display:flex;align-items:center;gap:8px;padding:3px 0}
+.checkRow input[type=text]{flex:1;border:1px solid transparent;border-radius:6px;padding:4px 6px}
+.checkRow input[type=text]:hover,.checkRow input[type=text]:focus{border-color:var(--line)}
+.checkRow.done input[type=text]{text-decoration:line-through;color:var(--muted)}
+.x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:16px}
+.log{max-height:220px;overflow:auto;margin-bottom:8px}
+.log .entry{padding:6px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.addLog{display:flex;gap:8px}
+.modalFoot{display:flex;gap:8px;margin-top:16px;align-items:center;flex-wrap:wrap}
+.modalFoot .spacer{flex:1}
+.toggle{display:flex;align-items:center;gap:6px;font-size:13px}
+/* agenda */
+.agendaControls{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.agendaControls fieldset{border:0;padding:0;margin:0;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.agendaControls legend{font-size:12px;color:var(--muted);font-weight:600;margin-right:6px;float:left}
+.agenda{background:#fff;border:1px solid var(--line);border-radius:10px;padding:26px 30px}
+.agenda h1{margin:0;font-size:24px}
+.agenda .meta{color:var(--muted);margin:4px 0 16px}
+.summary{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.summary div{background:#f6f7f9;border-radius:8px;padding:8px 14px;font-size:13px}
+.summary b{font-size:18px;display:block}
+.agenda h2{font-size:18px;color:var(--accent);margin:22px 0 6px;padding-bottom:4px;border-bottom:2px solid var(--head)}
+.agenda h3{font-size:14px;margin:12px 0 6px;color:var(--teal)}
+.aItem{padding:9px 0 9px 12px;border-left:3px solid var(--line);margin:6px 0;break-inside:avoid}
+.aItem.r-overdue{border-left-color:var(--red)}
+.aItem.r-stuck{border-left-color:#e0a800}
+.aItem .line1{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.aItem .line2{font-size:13px;margin-top:4px;color:#374151}
+.reason{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;text-transform:uppercase;letter-spacing:.03em}
+.reason.overdue{background:#fdecea;color:var(--red)}
+.reason.due{background:#fff4d6;color:#8a5a00}
+.reason.stuck{background:#fff4d6;color:#7a5200}
+.reason.flag{background:#e8f0fe;color:#1a56c4}
+.notesLine{margin-top:6px;border-bottom:1px solid #d1d5db;height:20px;display:none}
+body.present{font-size:17px}
+body.present header.top,body.present nav.tabs,body.present .agendaControls{display:none}
+body.present .agenda{border:0;padding:10px 40px}
+body.present .exitPresent{display:inline-block}
+.exitPresent{display:none;position:fixed;top:12px;right:14px;z-index:30}
+@media print{
+  header.top,nav.tabs,.agendaControls,.exitPresent,.banner{display:none!important}
+  body{background:#fff;font-size:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  main{padding:0}
+  .agenda{border:0;padding:0}
+  .notesLine{display:block}
+  .aItem{border-left-width:2px}
+}
+@media (max-width:800px){.form{grid-template-columns:1fr 1fr}.span4{grid-column:span 2}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>MAS Operations Client Tracker &amp; Agenda</h1>
+  <span class="sync" id="sync"></span>
+  <span class="spacer"></span>
+  <button class="btn" id="refreshBtn" title="Load latest from the shared sheet">↻ Refresh</button>
+  <button class="btn" id="settingsBtn">⚙ Settings</button>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<main id="main"></main>
+<button class="btn exitPresent" id="exitPresent">Exit present mode</button>
+<div id="modalRoot"></div>
 
-const ACCESS_KEY = 'CHANGE-ME-to-a-long-secret-phrase';
-
-const SHEET_ITEMS = 'Items';
-const SHEET_CONFIG = 'Config';
-const HEADERS = [
-  'id', 'section', 'dateOfConcern', 'client', 'company', 'type', 'assignedTo',
-  'status', 'followUpDate', 'nextAction', 'process', 'updates', 'discuss',
-  'closed', 'createdAt', 'updatedAt', 'updatedBy', 'topic', 'details', 'currentStatus', 'freezone'
+<script>
+/* =====================================================================
+   EDIT HERE: sections, their labels, types, statuses and checklist templates.
+   - stuck:    statuses that count as "Stuck" on the agenda
+   - done:     statuses that count as finished (hidden, left off the agenda)
+   - discuss:  statuses that put an item on the agenda automatically
+   Team members are edited in the Google Sheet's Config tab.
+   ===================================================================== */
+const SETUP_STATUSES = ['pending payment','pending documents','pending KYC approval','follow up','submit application',
+  'IN PROGRESS - application','documents issued','paid','rejected','review revenue',
+  'SENT - services agreement & Stripe link','signed & paid','wait - client decision'];
+const SECTIONS = [
+  { id:'setup', name:'Company & Visa Setup', title:'Setup',
+    dateLabel:'Date of Concern', clientLabel:'Client', companyLabel:'Company', typeLabel:'Setup Type',
+    types:['company & visa','accounting & tax','new visa','new company only','leads'],
+    statuses:SETUP_STATUSES,
+    stuck:['pending payment','pending documents','pending KYC approval','wait - client decision'],
+    done:['signed & paid'], discuss:[] },
+  { id:'renewals', name:'Renewals & Amendments', title:'Renewal & Amendments',
+    dateLabel:'Date of Concern', clientLabel:'Client', companyLabel:'Company', typeLabel:'Type',
+    types:['Amendment - Salary','Amendment - Company','Amendment - Visa','Renewal - Company','Renewal - Visa','New Work Permit','Return Permit'],
+    statuses:[...SETUP_STATUSES,'done'],
+    stuck:['pending payment','pending documents','pending KYC approval','wait - client decision'],
+    done:['done'], discuss:[] },
+  { id:'closure', name:'Company Closure', title:'Company Closure', note:'This tracker is for all company closures.',
+    dateLabel:'Start date', clientLabel:'Client', companyLabel:'Company', processLabel:'Current Step in Process',
+    freezones:['Meydan','IFZA','Dubai Economy and Tourism','Sharjah','Shams','Rakez','Dubai World Trade Centre Authority','SRTIP'],
+    statuses:['In Progress','Pending','Closed','Wait - Client Decision'],
+    stuck:['Pending','Wait - Client Decision'], done:['Closed'], discuss:[] },
+  { id:'onboarding', name:'Onboarding', title:'Onboarding',
+    note:'If the client has been with MAS for a year, ask for a Google or video review. 1) Testimonial video, 15–30s selfie style: intro, experience working with us, what sets us apart (examples: instagram.com/makeaccountingsimpleuae). 2) Google review: maps.app.goo.gl/SamCjU3iUvpEyGma7',
+    dateLabel:'Date SA signed', clientLabel:'Contact', companyLabel:'Company', companyFirst:true, processLabel:'Current Step in Process',
+    statuses:['Not Started','In Progress','Fully Onboarded','Needs follow up','Check Revenue'],
+    stuck:['Needs follow up','Check Revenue'], done:['Fully Onboarded'], discuss:[] },
+  { id:'concerns', name:'Client Concerns', title:'Client Concerns', note:'This tracker is for all client concerns and requests. Setups are not included.',
+    dateLabel:'Date of Concern', clientLabel:'Client', companyLabel:'Company', topicLabel:'Concern / request', processLabel:'Current Step in Process',
+    discussLabel:'Meeting Agenda',
+    statuses:['Pending','In Progress','Waiting - client decision','Done','Recurring','Parked'],
+    stuck:['Pending','Waiting - client decision'], done:['Done'], discuss:[] },
+  { id:'opsupdates', name:'MAS Operational Updates', title:'Operational Updates', note:'This tracker is for all MAS internal/operations action items and updates.',
+    dateLabel:'Date of Concern', clientLabel:'Action item', companyLabel:null, processLabel:'Update', updatesLabel:'Notes',
+    statuses:['To Discuss','To Structure','To Implement','Ongoing','Pending','Done'],
+    stuck:['Pending'], done:['Done'], discuss:['To Discuss'] },
 ];
-const DEFAULT_CONFIG = [
-  ['assignees', 'Maya, Ellaine, Leah, Kai, Cecille, Aziz, Elliot']
-];
+/* Process checklist templates: by type first, otherwise by section id. */
+const TEMPLATES = {
+  'accounting & tax': ['group chat created','monthly agreed fee: (enter amount)','KYC Documents',
+    'Services Agreement: (w/o Audit | w/ Audit | custom)','Stripe subscription link'],
+  'company & visa': ['WA group chat created','Setup fee: (enter amount)','KYC Documents','Company Formation Service Agreement',
+    'Company Documents Issued','Evisa: submitted','Dubai arrival date: (enter confirmed/tentative date)','Medical and Biometrics',
+    'Residence Visa','EID','Convert SIM','CIT Registration: (90 days deadline)','Bank Setup'],
+  'Renewal - Company': ['payment','submitted','renewed license and lease agreement issued','eEstablishment Card'],
+  'Amendment - Salary': ['fee paid','submitted','document issued'],
+  'New Work Permit': ['fee paid','visa update +1','new work permit application submitted','Employment Contract'],
+  closure: ['Fee: AED (amount) - PENDING/PAID','Visa cancellation','Immigration Card cancellation','Liquidation Report',
+    'Meydan company cancellation submission: (date)','After Freezone announcement resubmission date: (date)',
+    'Company Cancellation documents issued','CT & VAT deregistration'],
+  onboarding: ['Signed and Subscribed','Bank Access','Accounting system/s set up','Tax (FTA) set up','Bookkeeping tasks started'],
+};
+const DEFAULT_ASSIGNEES = ['Maya','Ellaine','Leah','Kai','Cecille','Aziz','Elliot'];
+/* ===================================================================== */
 
-/** Run once from the Apps Script editor. */
-function setup() {
-  const ss = SpreadsheetApp.getActive();
-  let items = ss.getSheetByName(SHEET_ITEMS);
-  if (!items) items = ss.insertSheet(SHEET_ITEMS);
-  items.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]).setFontWeight('bold');
-  items.getRange(1, 1, items.getMaxRows(), HEADERS.length).setNumberFormat('@'); // keep dates as plain text
-  items.setFrozenRows(1);
+const LS = {
+  get(k,d){ try{ const v=localStorage.getItem(k); return v===null?d:JSON.parse(v);}catch(e){return d;} },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+};
+let settings = LS.get('masTracker.settings', { url:'', key:'', name:'' });
+let items = [];
+let assignees = DEFAULT_ASSIGNEES.slice();
+let view = LS.get('masTracker.view', 'setup');
+let filters = { q:'', who:'', status:'', showClosed:false, showDoneSteps:false };
+let agendaOpts = Object.assign({ date: todayStr(), overdue:true, stuck:true, flagged:true, allOpen:false, group:'section', sections:SECTIONS.map(s=>s.id) },
+  LS.get('masTracker.agenda', {}));
+let lastSync = null, syncError = '';
+let modalOpen = false;
 
-  let cfg = ss.getSheetByName(SHEET_CONFIG);
-  if (!cfg) {
-    cfg = ss.insertSheet(SHEET_CONFIG);
-    cfg.getRange(1, 1, 1, 2).setValues([['key', 'value (comma separated)']]).setFontWeight('bold');
-    cfg.getRange(2, 1, DEFAULT_CONFIG.length, 2).setValues(DEFAULT_CONFIG);
-    cfg.setColumnWidth(2, 700);
-  }
+const demoMode = () => !settings.url;
+
+/* ---------- dates ---------- */
+function todayStr(){ return ymd(new Date()); }
+function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function parseYmd(s){ if(!s) return null; const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m? new Date(+m[1],+m[2]-1,+m[3]) : null; }
+function fmtDate(s){ const d=parseYmd(s); if(!d) return ''; return d.toLocaleDateString('en-GB',{weekday:'short'})+', '+d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}); }
+function fmtShort(s){ const d=parseYmd(s); return d? d.toLocaleDateString('en-GB',{day:'numeric',month:'short'}) : ''; }
+
+/* ---------- utils ---------- */
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const sectionById = id => SECTIONS.find(s=>s.id===id) || SECTIONS[0];
+const isDone = it => it.closed || (sectionById(it.section).done||[]).includes(it.status);
+const isStuck = it => (sectionById(it.section).stuck||[]).includes(it.status);
+const isFlagged = it => it.discuss || (sectionById(it.section).discuss||[]).includes(it.status);
+function dueState(it, ref){
+  if(!it.followUpDate || isDone(it)) return '';
+  const r = ref || todayStr();
+  if(it.followUpDate < r) return 'overdue';
+  if(it.followUpDate === r) return 'due';
+  return '';
+}
+function displayName(it){
+  const sec = sectionById(it.section);
+  if(sec.companyFirst) return { main: it.company || it.client, sub: it.company && it.client ? it.client : '' };
+  return { main: it.client || it.company, sub: it.client && it.company ? it.company : '' };
+}
+function templateFor(sectionId, type){ return TEMPLATES[type] || (!type || !sectionById(sectionId).types ? TEMPLATES[sectionId] : null) || TEMPLATES[sectionId]; }
+function statusClass(s){
+  const t = String(s||'').toLowerCase();
+  if(!t) return '';
+  if(/reject/.test(t)) return 'st-red';
+  if(/done|closed|signed & paid|^paid$|issued|fully onboarded/.test(t)) return 'st-green';
+  if(/pending|wait|needs follow|check revenue|review revenue/.test(t)) return 'st-amber';
+  if(/discuss|structure|implement/.test(t)) return 'st-purple';
+  if(/progress|ongoing|follow up|submit|sent|recurring/.test(t)) return 'st-blue';
+  return '';
 }
 
-function doGet(e) {
-  try {
-    checkKey_(e.parameter.key);
-    return json_({ ok: true, items: readItems_(), config: readConfig_() });
-  } catch (err) {
-    return json_({ ok: false, error: String(err.message || err) });
-  }
-}
-
-function doPost(e) {
-  const lock = LockService.getScriptLock();
-  try {
-    const body = JSON.parse(e.postData.contents);
-    checkKey_(body.key);
-    lock.waitLock(20000);
-    if (body.action === 'save') return json_(saveItem_(body.item, body.baseUpdatedAt));
-    if (body.action === 'saveMany') return json_(saveMany_(body.items));
-    if (body.action === 'delete') return json_(deleteItem_(body.id));
-    return json_({ ok: false, error: 'Unknown action' });
-  } catch (err) {
-    return json_({ ok: false, error: String(err.message || err) });
-  } finally {
-    try { lock.releaseLock(); } catch (x) {}
-  }
-}
-
-/* ---------- helpers ---------- */
-
-function checkKey_(key) {
-  if (ACCESS_KEY.indexOf('CHANGE-ME') === 0) throw new Error('Set ACCESS_KEY in Code.gs and redeploy.');
-  if (key !== ACCESS_KEY) throw new Error('Wrong access key.');
-}
-
-function json_(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
-}
-
-function itemsSheet_() {
-  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET_ITEMS);
-  if (!sh) throw new Error('Run the setup function first.');
-  return sh;
-}
-
-function cellText_(v) {
-  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
-  return v === null || v === undefined ? '' : String(v);
-}
-
-function rowToItem_(row) {
-  const it = {};
-  HEADERS.forEach((h, i) => { it[h] = cellText_(row[i]); });
-  it.process = safeParse_(it.process, []);
-  it.updates = safeParse_(it.updates, []);
-  it.discuss = it.discuss === 'true';
-  it.closed = it.closed === 'true';
-  return it;
-}
-
-function itemToRow_(it) {
-  return HEADERS.map(h => {
-    const v = it[h];
-    if (h === 'process' || h === 'updates') return JSON.stringify(v || []);
-    if (h === 'discuss' || h === 'closed') return v ? 'true' : 'false';
-    return v === undefined || v === null ? '' : String(v);
-  });
-}
-
-function safeParse_(s, fallback) {
-  try { return s ? JSON.parse(s) : fallback; } catch (e) { return fallback; }
-}
-
-function readItems_() {
-  const sh = itemsSheet_();
-  const last = sh.getLastRow();
-  if (last < 2) return [];
-  return sh.getRange(2, 1, last - 1, HEADERS.length).getValues()
-    .filter(r => r[0])
-    .map(rowToItem_);
-}
-
-function readConfig_() {
-  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET_CONFIG);
-  const out = {};
-  if (!sh || sh.getLastRow() < 2) return out;
-  sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(r => {
-    if (r[0]) out[String(r[0]).trim()] = String(r[1]).split(',').map(s => s.trim()).filter(Boolean);
-  });
-  return out;
-}
-
-function findRow_(sh, id) {
-  const last = sh.getLastRow();
-  if (last < 2) return -1;
-  const ids = sh.getRange(2, 1, last - 1, 1).getValues();
-  for (let i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(id)) return i + 2;
-  return -1;
-}
-
-function saveItem_(item, baseUpdatedAt) {
-  if (!item || !item.id) return { ok: false, error: 'Missing item id' };
-  const sh = itemsSheet_();
-  const rowNum = findRow_(sh, item.id);
-  if (rowNum > 0 && baseUpdatedAt) {
-    const current = rowToItem_(sh.getRange(rowNum, 1, 1, HEADERS.length).getValues()[0]);
-    if (current.updatedAt && current.updatedAt !== baseUpdatedAt) {
-      return { ok: false, conflict: true, current: current,
-        error: 'Someone else changed this item (' + (current.updatedBy || 'unknown') + '). Reload and try again.' };
+/* ---------- data layer ---------- */
+const api = {
+  async list(){
+    if(demoMode()) return { items: LS.get('masTracker.demoItems', null) ?? seedDemo(), config: {} };
+    const u = settings.url + (settings.url.includes('?')?'&':'?') + 'action=list&key=' + encodeURIComponent(settings.key);
+    const r = await fetch(u); const j = await r.json();
+    if(!j.ok) throw new Error(j.error||'Load failed');
+    return j;
+  },
+  async save(item, baseUpdatedAt){
+    if(demoMode()){
+      item.updatedAt = new Date().toISOString();
+      const all = LS.get('masTracker.demoItems', []);
+      const i = all.findIndex(x=>x.id===item.id); if(i>=0) all[i]=item; else all.push(item);
+      LS.set('masTracker.demoItems', all); return { ok:true, item };
     }
+    return post({ action:'save', item, baseUpdatedAt });
+  },
+  async saveMany(list){
+    if(demoMode()){
+      const now = new Date().toISOString();
+      const all = LS.get('masTracker.demoItems', []).filter(x=>x.updatedBy!=='demo');
+      list.forEach(it=>{ it.updatedAt = now; const i=all.findIndex(x=>x.id===it.id); if(i>=0) all[i]=it; else all.push(it); });
+      LS.set('masTracker.demoItems', all); return { ok:true, count:list.length };
+    }
+    return post({ action:'saveMany', items:list });
+  },
+  async remove(id){
+    if(demoMode()){
+      LS.set('masTracker.demoItems', LS.get('masTracker.demoItems',[]).filter(x=>x.id!==id)); return { ok:true };
+    }
+    return post({ action:'delete', id });
   }
-  item.updatedAt = new Date().toISOString();
-  const row = itemToRow_(item);
-  if (rowNum > 0) sh.getRange(rowNum, 1, 1, HEADERS.length).setValues([row]);
-  else sh.getRange(sh.getLastRow() + 1, 1, 1, HEADERS.length).setNumberFormat('@').setValues([row]);
-  return { ok: true, item: item };
+};
+async function post(body){
+  // text/plain body avoids a CORS preflight, which Apps Script can't answer
+  const r = await fetch(settings.url,{ method:'POST', body: JSON.stringify({ key:settings.key, ...body }) });
+  return r.json();
 }
 
-/** Bulk upsert, used by Import. Items with an existing id are overwritten. */
-function saveMany_(list) {
-  if (!Array.isArray(list)) return { ok: false, error: 'items must be a list' };
-  const sh = itemsSheet_();
-  const last = sh.getLastRow();
-  const ids = last < 2 ? [] : sh.getRange(2, 1, last - 1, 1).getValues().map(r => String(r[0]));
-  const now = new Date().toISOString();
-  const append = [];
-  list.forEach(it => {
-    if (!it || !it.id) return;
-    it.updatedAt = now;
-    const row = itemToRow_(it);
-    const idx = ids.indexOf(String(it.id));
-    if (idx >= 0) sh.getRange(idx + 2, 1, 1, HEADERS.length).setValues([row]);
-    else append.push(row);
-  });
-  if (append.length) {
-    const start = sh.getLastRow() + 1;
-    sh.getRange(start, 1, append.length, HEADERS.length).setNumberFormat('@').setValues(append);
-  }
-  return { ok: true, count: list.length };
+function seedDemo(){
+  const t = new Date(), add = n => { const d=new Date(t); d.setDate(d.getDate()+n); return ymd(d); };
+  const demo = [
+    { section:'setup', dateOfConcern:add(-7), client:'Sample Client A', company:'Example Trading FZCO', type:'accounting & tax',
+      assignedTo:'Ellaine', status:'pending payment', followUpDate:add(-1), nextAction:'Ellaine to follow up on payment',
+      process: TEMPLATES['accounting & tax'].map((x,i)=>({text:x,done:i<1})), currentStatus:'waiting for client to provide details to send invoice',
+      updates:[{date:add(-7),by:'Ellaine',text:'Followed up on pending documents'},{date:add(-5),by:'Ellaine',text:'Client still gathering documentation'}], discuss:false },
+    { section:'concerns', dateOfConcern:add(-1), client:'Sample Client D', company:'Test Co', topic:'VAT filing turnaround',
+      assignedTo:'Cecille', status:'Waiting - client decision', followUpDate:add(2), nextAction:'Call client to agree resolution',
+      process:[], updates:[{date:add(-1),by:'Cecille',text:'Client unhappy with VAT filing turnaround'}], discuss:true },
+  ].map(x=>({ id:uid(), closed:false, createdAt:new Date().toISOString(), updatedAt:new Date().toISOString(), updatedBy:'demo', ...x }));
+  LS.set('masTracker.demoItems', demo);
+  return demo;
 }
 
-function deleteItem_(id) {
-  const sh = itemsSheet_();
-  const rowNum = findRow_(sh, id);
-  if (rowNum > 0) sh.deleteRow(rowNum);
-  return { ok: true };
+async function load(){
+  try{
+    const j = await api.list();
+    items = j.items || [];
+    if(j.config && j.config.assignees && j.config.assignees.length) assignees = j.config.assignees;
+    lastSync = new Date(); syncError = '';
+  }catch(e){ syncError = e.message || String(e); }
+  render();
 }
+
+/* ---------- rendering ---------- */
+function render(){
+  renderSync(); renderTabs();
+  if(view==='agenda') renderAgenda(); else renderSection();
+}
+function renderSync(){
+  const el = document.getElementById('sync');
+  el.textContent = demoMode() ? 'Demo mode (data saved in this browser only)'
+    : syncError ? '⚠ ' + syncError
+    : lastSync ? 'Synced ' + lastSync.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : 'Loading…';
+  el.style.color = syncError ? 'var(--red)' : '';
+}
+function renderTabs(){
+  const nav = document.getElementById('tabs');
+  nav.innerHTML = SECTIONS.map(s=>{
+    const n = items.filter(i=>i.section===s.id && !isDone(i)).length;
+    return `<button class="${view===s.id?'active':''}" data-view="${s.id}">${esc(s.name)}<span class="count">${n}</span></button>`;
+  }).join('') + `<button class="agendaTab ${view==='agenda'?'active':''}" data-view="agenda">📋 Meeting Agenda</button>`;
+  nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{ view=b.dataset.view; filters.status=''; LS.set('masTracker.view',view); render(); });
+}
+
+function statusChip(s){ return s? `<span class="chip st ${statusClass(s)}">${esc(s)}</span>` : ''; }
+function typeChip(t, sec){ if(!t) return ''; const i = Math.max(0,(sectionById(sec).types||[]).indexOf(t)); return `<span class="chip type t${i%4}">${esc(t)}</span>`; }
+function whoChip(w){ return w? `<span class="chip who">${esc(w)}</span>` : ''; }
+
+function renderSection(){
+  const sec = sectionById(view);
+  const main = document.getElementById('main');
+  let list = items.filter(i=>i.section===sec.id);
+  if(!filters.showClosed) list = list.filter(i=>!isDone(i));
+  if(filters.who) list = list.filter(i=>i.assignedTo===filters.who);
+  if(filters.status) list = list.filter(i=>i.status===filters.status);
+  if(filters.q){ const q=filters.q.toLowerCase(); list = list.filter(i=>[i.client,i.company,i.topic,i.nextAction,i.currentStatus].join(' ').toLowerCase().includes(q)); }
+  list.sort((a,b)=> (isDone(a)-isDone(b)) || ((a.followUpDate||'9999') < (b.followUpDate||'9999') ? -1 : (a.followUpDate||'9999') > (b.followUpDate||'9999') ? 1 : 0));
+  const hasType = !!sec.types, hasFz = !!sec.freezones;
+  const statuses = [...new Set([...sec.statuses, ...items.filter(i=>i.section===sec.id).map(i=>i.status).filter(Boolean)])];
+
+  main.innerHTML = `
+    ${banner()}
+    <div class="sectionHead">
+      <h2>${esc(sec.title)}</h2>
+      <button class="btn primary" id="addBtn">+ New item</button>
+      ${sec.note?`<span class="secNote">${esc(sec.note)}</span>`:''}
+    </div>
+    <div class="filters" style="margin-bottom:12px">
+      <input id="fq" placeholder="Search" value="${esc(filters.q)}">
+      <select id="fwho"><option value="">All people</option>${assignees.map(a=>`<option ${filters.who===a?'selected':''}>${esc(a)}</option>`).join('')}</select>
+      <select id="fst"><option value="">All statuses</option>${statuses.map(a=>`<option ${filters.status===a?'selected':''}>${esc(a)}</option>`).join('')}</select>
+      <label class="toggle"><input type="checkbox" id="fclosed" ${filters.showClosed?'checked':''}> Show finished (${esc(sec.done.join(', '))})</label>
+      <label class="toggle"><input type="checkbox" id="fsteps" ${filters.showDoneSteps?'checked':''}> Show ticked steps</label>
+      <span class="company" style="margin-left:auto">${list.length} shown</span>
+    </div>
+    ${list.length ? `<table class="grid"><thead><tr>
+      <th>${esc(sec.dateLabel)}</th><th>${esc(sec.companyFirst?'Company':sec.clientLabel+(sec.companyLabel?' (company)':''))}</th>${hasType?`<th>${esc(sec.typeLabel)}</th>`:''}${hasFz?'<th>Freezone</th>':''}
+      <th>Assigned to</th><th>Status</th><th style="width:30%">${esc(sec.processLabel||'Process')}</th><th>Follow-up</th><th style="width:24%">${esc(sec.updatesLabel||'Status updates')}</th></tr></thead><tbody>
+      ${list.map(it=>rowHtml(it,hasType,hasFz)).join('')}</tbody></table>`
+      : `<div class="empty">Nothing here. Click <b>+ New item</b> to add one.</div>`}
+  `;
+  document.getElementById('addBtn').onclick = ()=>openEditor(null, sec.id);
+  const f = (id,key,ev='input',val=e=>e.target.value)=>{ document.getElementById(id).addEventListener(ev,e=>{ filters[key]=val(e); renderSection(); if(id==='fq'){ const x=document.getElementById('fq'); x.focus(); x.setSelectionRange(x.value.length,x.value.length);} }); };
+  f('fq','q'); f('fwho','who','change'); f('fst','status','change'); f('fclosed','showClosed','change',e=>e.target.checked); f('fsteps','showDoneSteps','change',e=>e.target.checked);
+  main.querySelectorAll('tr.row').forEach(tr=>tr.onclick=()=>openEditor(items.find(i=>i.id===tr.dataset.id)));
+  bindBanner();
+}
+
+function processHtml(it, showDone){
+  const steps = it.process||[], done = steps.filter(p=>p.done).length;
+  let h = '';
+  if(it.topic) h += `<div class="topic">ℹ️ ${esc(it.topic)}</div>`;
+  if(it.details) h += `<div class="details">${esc(it.details)}</div>`;
+  if(steps.length){
+    const shown = showDone ? steps : steps.filter(p=>!p.done);
+    h += `<div class="progress">${done}/${steps.length} done${!showDone&&done?' · ticked steps hidden':''}</div>`;
+    if(shown.length) h += `<ul class="proc">${shown.map(p=>`<li class="${p.done?'done':''}">${esc(p.text)}</li>`).join('')}</ul>`;
+  }
+  if(it.currentStatus) h += `<div class="cur"><b>📈 Current status</b><div>${esc(it.currentStatus)}</div></div>`;
+  return h;
+}
+
+function rowHtml(it, hasType, hasFz){
+  const ds = dueState(it);
+  const lastUpd = (it.updates||[]).slice(-2);
+  const n = displayName(it);
+  return `<tr class="row ${isDone(it)?'closed':''}" data-id="${esc(it.id)}">
+    <td class="date">${fmtDate(it.dateOfConcern)}</td>
+    <td><div class="client">${esc(n.main)}</div>${n.sub?`<div class="company">(${esc(n.sub)})</div>`:''}${isFlagged(it)?`<div style="margin-top:4px"><span class="chip flag">🗣 ${esc(sectionById(it.section).discussLabel||'discuss')}</span></div>`:''}</td>
+    ${hasType?`<td>${typeChip(it.type,it.section)}</td>`:''}
+    ${hasFz?`<td>${esc(it.freezone)}</td>`:''}
+    <td>${whoChip(it.assignedTo)}</td>
+    <td>${statusChip(it.status)}${it.closed?' <span class="chip st st-green">closed</span>':''}</td>
+    <td class="pcell">${processHtml(it, filters.showDoneSteps)}</td>
+    <td class="date ${ds}">${fmtDate(it.followUpDate)}${ds?`<div style="font-size:11px;text-transform:uppercase">${ds==='overdue'?'Overdue':'Due today'}</div>`:''}</td>
+    <td class="upd">${(it.updates||[]).length>2?`<div class="d">+${it.updates.length-2} earlier</div>`:''}${lastUpd.map(u=>`<div class="u">${u.date?`<span class="d">🗓️ ${fmtShort(u.date)}</span> `:''}${u.by?`<b>${esc(u.by)}</b> – `:''}${esc(u.text)}</div>`).join('')}
+      ${it.nextAction?`<div class="next">${esc(it.nextAction)}</div>`:''}</td>
+  </tr>`;
+}
+
+function banner(){
+  if(demoMode()) return `<div class="banner">You're in <b>demo mode</b>: entries are saved in this browser only. Open <a href="#" data-open-settings>Settings</a> to connect the shared Google Sheet or import your current tracker.</div>`;
+  if(syncError) return `<div class="banner err">Couldn't reach the shared sheet: ${esc(syncError)}. Check <a href="#" data-open-settings>Settings</a>.</div>`;
+  if(!settings.name) return `<div class="banner">Add your name in <a href="#" data-open-settings>Settings</a> so your updates are signed.</div>`;
+  return '';
+}
+function bindBanner(){ document.querySelectorAll('[data-open-settings]').forEach(a=>a.onclick=e=>{e.preventDefault();openSettings();}); }
+
+/* ---------- editor ---------- */
+function openEditor(item, sectionId){
+  const isNew = !item;
+  const it = isNew ? { id:uid(), section:sectionId, dateOfConcern:todayStr(), client:'', company:'', type:'', assignedTo:'',
+      status:'', followUpDate:'', nextAction:'', topic:'', details:'', currentStatus:'', freezone:'',
+      process: (templateFor(sectionId,'')||[]).map(t=>({text:t,done:false})), updates:[], discuss:false, closed:false, createdAt:new Date().toISOString() }
+    : JSON.parse(JSON.stringify(item));
+  ['topic','details','currentStatus','freezone','nextAction'].forEach(k=>{ if(it[k]==null) it[k]=''; });
+  const base = isNew ? '' : item.updatedAt;
+  let sec = sectionById(it.section);
+  const opt = (arr,cur)=> ['',...(arr||[])].concat(cur && !(arr||[]).includes(cur)?[cur]:[]).map(v=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(v||'—')}</option>`).join('');
+  modalOpen = true;
+  const root = document.getElementById('modalRoot');
+  const fields = () => `
+      <label class="span2">${esc(sec.clientLabel)}<input id="e_client" value="${esc(it.client)}"></label>
+      ${sec.companyLabel?`<label class="span2">${esc(sec.companyLabel)}<input id="e_company" value="${esc(it.company)}"></label>`:''}
+      <label>${esc(sec.dateLabel)}<input type="date" id="e_doc" value="${esc(it.dateOfConcern)}"></label>
+      ${sec.types?`<label>${esc(sec.typeLabel)}<select id="e_type">${opt(sec.types,it.type)}</select></label>`:''}
+      ${sec.freezones?`<label>Freezone<select id="e_fz">${opt(sec.freezones,it.freezone)}</select></label>`:''}
+      <label>Assigned to<select id="e_who">${opt(assignees,it.assignedTo)}</select></label>
+      <label>Status<select id="e_status">${opt(sec.statuses,it.status)}</select></label>
+      <label>Section<select id="e_section">${SECTIONS.map(s=>`<option value="${s.id}" ${s.id===it.section?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
+      <label>Follow-up date<input type="date" id="e_fu" value="${esc(it.followUpDate)}"></label>
+      <label class="span2">📌 Next action (who / what)<input id="e_next" value="${esc(it.nextAction)}" placeholder="e.g. Ellaine to follow up on payment"></label>
+      <label class="span4">ℹ️ ${esc(sec.topicLabel||'Topic / process name (optional)')}<input id="e_topic" value="${esc(it.topic)}"></label>`;
+  root.innerHTML = `<div class="overlay" id="ov"><div class="modal" role="dialog" aria-modal="true">
+    <h3>${isNew?'New item':'Edit item'} · <span id="secName">${esc(sec.name)}</span></h3>
+    <div class="form" id="formFields">${fields()}</div>
+    <div class="box"><h4>${esc(sec.processLabel||'Process')}</h4>
+      <textarea id="e_details" class="ta" rows="2" placeholder="Notes / description (optional)">${esc(it.details)}</textarea>
+      <div id="procList"></div>
+      <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
+        <button class="btn small" id="addStep">+ Add step</button>
+        <button class="btn small" id="useTpl">Load template</button>
+      </div>
+      <label class="lbl">📈 Current status<textarea id="e_cur" class="ta" rows="2">${esc(it.currentStatus)}</textarea></label>
+    </div>
+    <div class="box"><h4>${esc(sec.updatesLabel||'Status updates')}</h4>
+      <div class="log" id="log"></div>
+      <div class="addLog"><textarea id="newUpd" rows="1" placeholder="Type an update, Enter to add (Shift+Enter for a new line). Signed as ${esc(settings.name||'you')}, dated today"></textarea><button class="btn small" id="addUpd">Add</button></div>
+    </div>
+    <div class="modalFoot">
+      <label class="toggle"><input type="checkbox" id="e_discuss" ${it.discuss?'checked':''}> 🗣 <span id="discussLbl">${esc(sec.discussLabel||'Discuss in next meeting')}</span></label>
+      <label class="toggle"><input type="checkbox" id="e_closed" ${it.closed?'checked':''}> Archive</label>
+      <span class="spacer"></span>
+      ${isNew?'':'<button class="btn danger" id="delBtn">Delete</button>'}
+      <button class="btn" id="cancelBtn">Cancel</button>
+      <button class="btn primary" id="saveBtn">Save</button>
+    </div>
+  </div></div>`;
+
+  const $ = id=>document.getElementById(id);
+  const val = id => $(id) ? $(id).value : undefined;
+  function readFields(){
+    Object.assign(it,{ client:val('e_client').trim(), company:$('e_company')?val('e_company').trim():it.company,
+      dateOfConcern:val('e_doc'), type:$('e_type')?val('e_type'):'', freezone:$('e_fz')?val('e_fz'):it.freezone,
+      assignedTo:val('e_who'), status:val('e_status'), followUpDate:val('e_fu'), nextAction:val('e_next').trim(), topic:val('e_topic').trim() });
+  }
+  function bindFields(){
+    if($('e_type')) $('e_type').onchange=()=>{ if(!it.process.length || it.process.every(p=>!p.done)) { const t=templateFor(it.section,$('e_type').value); if(t){ it.process=t.map(x=>({text:x,done:false})); drawProc(); } } };
+    $('e_section').onchange=()=>{ readFields(); it.section=$('e_section').value; sec=sectionById(it.section);
+      $('formFields').innerHTML=fields(); $('secName').textContent=sec.name; $('discussLbl').textContent=sec.discussLabel||'Discuss in next meeting'; bindFields(); };
+  }
+  function drawProc(){
+    $('procList').innerHTML = it.process.map((p,i)=>`<div class="checkRow ${p.done?'done':''}">
+      <input type="checkbox" data-i="${i}" ${p.done?'checked':''}><input type="text" data-t="${i}" value="${esc(p.text)}"><button class="x" data-del="${i}" title="Remove">×</button></div>`).join('')
+      || '<div style="color:var(--muted);font-size:13px;padding:4px 0">No steps.</div>';
+    $('procList').querySelectorAll('[data-i]').forEach(c=>c.onchange=()=>{ it.process[c.dataset.i].done=c.checked; drawProc(); });
+    $('procList').querySelectorAll('[data-t]').forEach(c=>c.oninput=()=>{ it.process[c.dataset.t].text=c.value; });
+    $('procList').querySelectorAll('[data-del]').forEach(c=>c.onclick=()=>{ it.process.splice(+c.dataset.del,1); drawProc(); });
+  }
+  function drawLog(){
+    $('log').innerHTML = it.updates.length ? it.updates.map((u,i)=>`<div class="entry">${u.date?`<span style="color:var(--muted)">🗓️ ${fmtDate(u.date)}</span> · `:''}${u.by?`<b>${esc(u.by)}</b> – `:''}<span class="pre">${esc(u.text)}</span> <button class="x" data-ud="${i}" title="Remove">×</button></div>`).join('')
+      : '<div style="color:var(--muted);font-size:13px">No updates yet.</div>';
+    $('log').querySelectorAll('[data-ud]').forEach(b=>b.onclick=()=>{ if(confirmInline(b,'remove?')) { it.updates.splice(+b.dataset.ud,1); drawLog(); } });
+    $('log').scrollTop = 1e6;
+  }
+  function addUpdate(){ const v=$('newUpd').value.trim(); if(!v) return; it.updates.push({date:todayStr(), by:settings.name||'', text:v}); $('newUpd').value=''; drawLog(); }
+  drawProc(); drawLog(); bindFields();
+  if(isNew) $('e_client').focus();
+
+  $('addStep').onclick=()=>{ it.process.push({text:'',done:false}); drawProc(); const ins=$('procList').querySelectorAll('[data-t]'); ins[ins.length-1].focus(); };
+  $('useTpl').onclick=()=>{ const t=templateFor(it.section, $('e_type')?$('e_type').value:''); if(!t){ flash($('useTpl'),'No template for this'); return; }
+    const have=new Set(it.process.map(p=>p.text)); t.forEach(x=>{ if(!have.has(x)) it.process.push({text:x,done:false}); }); drawProc(); };
+  $('addUpd').onclick=addUpdate;
+  $('newUpd').onkeydown=e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); addUpdate(); } };
+  $('cancelBtn').onclick=closeModal;
+  $('ov').onclick=e=>{ if(e.target.id==='ov') closeModal(); };
+  if(!isNew) $('delBtn').onclick=async()=>{ if(!confirmInline($('delBtn'),'Click again to delete')) return;
+    const r=await api.remove(it.id); if(r.ok){ items=items.filter(x=>x.id!==it.id); closeModal(); render(); } else alertBox(r.error); };
+  $('saveBtn').onclick=async()=>{
+    addUpdate(); readFields();
+    Object.assign(it,{ details:$('e_details').value.trim(), currentStatus:$('e_cur').value.trim(),
+      discuss:$('e_discuss').checked, closed:$('e_closed').checked, updatedBy:settings.name||'' });
+    it.process = it.process.filter(p=>p.text.trim());
+    if(!it.client && !it.company){ flash($('saveBtn'),'Add a name first'); return; }
+    $('saveBtn').disabled=true; $('saveBtn').textContent='Saving…';
+    try{
+      const r = await api.save(it, base);
+      if(r.ok){ const saved=r.item||it; const i=items.findIndex(x=>x.id===saved.id); if(i>=0) items[i]=saved; else items.push(saved); closeModal(); render(); }
+      else { alertBox(r.error||'Save failed'); $('saveBtn').disabled=false; $('saveBtn').textContent='Save'; }
+    }catch(e){ alertBox('Save failed: '+e.message); $('saveBtn').disabled=false; $('saveBtn').textContent='Save'; }
+  };
+}
+function closeModal(){ document.getElementById('modalRoot').innerHTML=''; modalOpen=false; }
+function confirmInline(btn,msg){ if(btn.dataset.armed){ return true; } btn.dataset.armed='1'; const old=btn.textContent; btn.textContent=msg||'Click again to confirm'; setTimeout(()=>{ delete btn.dataset.armed; btn.textContent=old; },3000); return false; }
+function flash(btn,msg){ const old=btn.textContent; btn.textContent=msg; setTimeout(()=>btn.textContent=old,1800); }
+function alertBox(msg, ok){
+  const div=document.createElement('div'); div.className='banner'+(ok?'':' err'); div.style.cssText='position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:40;max-width:600px';
+  div.textContent=msg; document.body.appendChild(div); setTimeout(()=>div.remove(),6000);
+}
+
+/* ---------- settings ---------- */
+function openSettings(){
+  modalOpen = true;
+  document.getElementById('modalRoot').innerHTML = `<div class="overlay" id="ov"><div class="modal" style="max-width:640px">
+    <h3>Settings (this browser)</h3>
+    <div class="form" style="grid-template-columns:1fr">
+      <label>Your name (signs your updates)<input id="s_name" value="${esc(settings.name)}" placeholder="e.g. Cecille"></label>
+      <label>Google Apps Script Web app URL<input id="s_url" value="${esc(settings.url)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <label>Access key<input id="s_key" type="password" value="${esc(settings.key)}" placeholder="The ACCESS_KEY you set in Code.gs"></label>
+    </div>
+    <p style="color:var(--muted);font-size:13px">Leave the URL empty to use demo mode. Each teammate enters the same URL and key once in their own browser.</p>
+    <div class="box"><h4>Import</h4>
+      <p style="font-size:13px;margin:0 0 8px">Load a <code>tracker-import.json</code> file. Items with the same ID are updated, so importing the same file twice won't create duplicates.
+      ${demoMode()?'<br><b>Demo mode:</b> imports into this browser only.':'<br>Imports into the <b>shared sheet</b>.'}</p>
+      <input type="file" id="impFile" accept=".json,application/json"> <span id="impMsg" class="company"></span>
+    </div>
+    <div class="box"><h4>Backup</h4>
+      <button class="btn small" id="expBtn">Download all items (JSON)</button>
+      ${demoMode()?'<button class="btn small danger" id="resetDemo">Clear demo data</button>':''}
+    </div>
+    <div class="modalFoot"><span class="spacer"></span><button class="btn" id="cancelBtn">Close</button><button class="btn primary" id="saveS">Save settings</button></div>
+  </div></div>`;
+  const $=id=>document.getElementById(id);
+  $('cancelBtn').onclick=closeModal;
+  $('expBtn').onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(items,null,2)],{type:'application/json'})); a.download='mas-tracker-backup-'+todayStr()+'.json'; a.click(); };
+  if($('resetDemo')) $('resetDemo').onclick=()=>{ if(!confirmInline($('resetDemo'),'Click again to clear')) return; LS.set('masTracker.demoItems', []); closeModal(); load(); };
+  $('impFile').onchange=async e=>{
+    const f=e.target.files[0]; if(!f) return;
+    try{
+      const list=JSON.parse(await f.text());
+      if(!Array.isArray(list)) throw new Error('Not a list of items');
+      $('impMsg').textContent='Importing '+list.length+' items…';
+      for(let i=0;i<list.length;i+=50){
+        const r=await api.saveMany(list.slice(i,i+50));
+        if(!r.ok) throw new Error(r.error||'Import failed');
+        $('impMsg').textContent='Imported '+Math.min(i+50,list.length)+' of '+list.length+'…';
+      }
+      $('impMsg').textContent='✓ Imported '+list.length+' items';
+      await load();
+    }catch(err){ $('impMsg').textContent='⚠ '+err.message; }
+  };
+  $('saveS').onclick=()=>{ settings={ name:$('s_name').value.trim(), url:$('s_url').value.trim(), key:$('s_key').value }; LS.set('masTracker.settings',settings); closeModal(); items=[]; lastSync=null; load(); };
+}
+
+/* ---------- agenda ---------- */
+function agendaReasons(it, ref){
+  const r=[]; const ds=dueState(it,ref);
+  if(agendaOpts.overdue && ds==='overdue') r.push('overdue');
+  if(agendaOpts.overdue && ds==='due') r.push('due');
+  if(agendaOpts.stuck && isStuck(it)) r.push('stuck');
+  if(agendaOpts.flagged && isFlagged(it)) r.push('flag');
+  return r;
+}
+function firstLines(s, n){ const l=String(s||'').split('\n').filter(x=>x.trim()); return l.slice(0,n).join(' · ') + (l.length>n?' …':''); }
+function renderAgenda(){
+  const main=document.getElementById('main');
+  const ref=agendaOpts.date||todayStr();
+  const open=items.filter(i=>!isDone(i) && agendaOpts.sections.includes(i.section));
+  const picked=open.map(it=>({it, reasons:agendaReasons(it,ref)})).filter(x=>agendaOpts.allOpen || x.reasons.length);
+  const order = { overdue:0, due:1, flag:2, stuck:3 };
+  const rank = x => Math.min(...x.reasons.map(r=>order[r]), 9);
+  const sortFn=(a,b)=> rank(a)-rank(b) || ((a.it.followUpDate||'9999')<(b.it.followUpDate||'9999')?-1:1);
+
+  const label={overdue:'Overdue',due:'Due',stuck:'Stuck',flag:'Flagged'};
+  const itemHtml=({it,reasons})=>{
+    const steps=it.process||[], done=steps.filter(p=>p.done).length;
+    const nextStep=steps.find(p=>!p.done);
+    const last=(it.updates||[]).slice(-1)[0];
+    const n=displayName(it);
+    return `<div class="aItem ${reasons.includes('overdue')?'r-overdue':reasons.includes('stuck')?'r-stuck':''}" data-id="${esc(it.id)}">
+      <div class="line1"><b>${esc(n.main)}</b>${n.sub?`<span class="company">(${esc(n.sub)})</span>`:''}
+        ${reasons.map(r=>`<span class="reason ${r}">${label[r]}${r==='overdue'||r==='due'?' '+fmtShort(it.followUpDate):''}</span>`).join('')}
+        ${statusChip(it.status)} ${it.type?`<span class="company">· ${esc(it.type)}</span>`:''}</div>
+      <div class="line2">
+        ${it.topic?`ℹ️ ${esc(it.topic)}<br>`:''}
+        ${it.nextAction?`📌 <b>${esc(it.nextAction)}</b>${it.followUpDate&&!reasons.includes('overdue')&&!reasons.includes('due')?` (follow up ${fmtShort(it.followUpDate)})`:''}<br>`:''}
+        ${it.currentStatus?`📈 ${esc(firstLines(it.currentStatus,2))}<br>`:''}
+        ${steps.length?`Process ${done}/${steps.length}${nextStep?` · next: ${esc(nextStep.text)}`:''}<br>`:''}
+        ${last?`<span class="company">Last update${last.date?' '+fmtShort(last.date):''}${last.by?', '+esc(last.by):''}: ${esc(firstLines(last.text,2))}</span>`:''}
+      </div>
+      <div class="notesLine"></div>
+    </div>`;
+  };
+
+  let body='';
+  const groupBlock=(list,heading,level)=>`<${level}>${esc(heading)} <span class="company" style="font-size:13px">(${list.length})</span></${level}>`+list.sort(sortFn).map(itemHtml).join('');
+  if(!picked.length) body='<p class="company">Nothing matches the selected rules for this meeting.</p>';
+  else if(agendaOpts.group==='section'){
+    SECTIONS.forEach(s=>{
+      const inSec=picked.filter(x=>x.it.section===s.id); if(!inSec.length) return;
+      body+=`<h2>${esc(s.name)} <span class="company" style="font-size:13px">(${inSec.length})</span></h2>`;
+      [...new Set(inSec.map(x=>x.it.assignedTo||'Unassigned'))].sort().forEach(p=>{ body+=groupBlock(inSec.filter(x=>(x.it.assignedTo||'Unassigned')===p),p,'h3'); });
+    });
+  } else {
+    [...new Set(picked.map(x=>x.it.assignedTo||'Unassigned'))].sort().forEach(p=>{
+      const mine=picked.filter(x=>(x.it.assignedTo||'Unassigned')===p);
+      body+=`<h2>${esc(p)} <span class="company" style="font-size:13px">(${mine.length})</span></h2>`;
+      SECTIONS.forEach(s=>{ const li=mine.filter(x=>x.it.section===s.id); if(li.length) body+=groupBlock(li,s.name,'h3'); });
+    });
+  }
+  const cnt=k=>picked.filter(x=>x.reasons.includes(k)).length;
+
+  main.innerHTML=`${banner()}
+    <div class="agendaControls">
+      <label>Meeting date <input type="date" id="a_date" value="${esc(ref)}"></label>
+      <fieldset><legend>Include:</legend>
+        <label class="toggle"><input type="checkbox" id="a_overdue" ${agendaOpts.overdue?'checked':''}> Follow-up due / overdue</label>
+        <label class="toggle"><input type="checkbox" id="a_stuck" ${agendaOpts.stuck?'checked':''}> Stuck status</label>
+        <label class="toggle"><input type="checkbox" id="a_flagged" ${agendaOpts.flagged?'checked':''}> Flagged to discuss</label>
+        <label class="toggle"><input type="checkbox" id="a_all" ${agendaOpts.allOpen?'checked':''}> Everything open</label>
+      </fieldset>
+      <label>Group by <select id="a_group"><option value="section" ${agendaOpts.group==='section'?'selected':''}>Section → person</option><option value="person" ${agendaOpts.group==='person'?'selected':''}>Person → section</option></select></label>
+      <span style="flex:1"></span>
+      <button class="btn" id="presentBtn">🖥 Present</button>
+      <button class="btn primary" id="printBtn">🖨 Print / PDF</button>
+      <fieldset style="flex-basis:100%"><legend>Sections:</legend>
+        ${SECTIONS.map(s=>`<label class="toggle"><input type="checkbox" data-sec="${s.id}" ${agendaOpts.sections.includes(s.id)?'checked':''}> ${esc(s.name)}</label>`).join('')}
+      </fieldset>
+    </div>
+    <div class="agenda">
+      <h1>MAS Operations Meeting Agenda</h1>
+      <div class="meta">${fmtDate(ref)} · ${picked.length} item${picked.length===1?'':'s'} · generated ${new Date().toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div>
+      <div class="summary">
+        <div><b>${cnt('overdue')}</b>Overdue</div><div><b>${cnt('due')}</b>Due on the day</div>
+        <div><b>${cnt('stuck')}</b>Stuck</div><div><b>${cnt('flag')}</b>Flagged</div>
+        <div><b>${open.length}</b>Open in total</div>
+      </div>
+      ${body}
+    </div>`;
+  const $=id=>document.getElementById(id);
+  const save=()=>{ LS.set('masTracker.agenda',agendaOpts); renderAgenda(); };
+  $('a_date').onchange=e=>{ agendaOpts.date=e.target.value; save(); };
+  [['a_overdue','overdue'],['a_stuck','stuck'],['a_flagged','flagged'],['a_all','allOpen']].forEach(([id,k])=>$(id).onchange=e=>{ agendaOpts[k]=e.target.checked; save(); });
+  main.querySelectorAll('[data-sec]').forEach(c=>c.onchange=()=>{ agendaOpts.sections=[...main.querySelectorAll('[data-sec]:checked')].map(x=>x.dataset.sec); save(); });
+  $('a_group').onchange=e=>{ agendaOpts.group=e.target.value; save(); };
+  $('printBtn').onclick=()=>window.print();
+  $('presentBtn').onclick=()=>document.body.classList.add('present');
+  main.querySelectorAll('.aItem').forEach(d=>d.onclick=()=>openEditor(items.find(i=>i.id===d.dataset.id)));
+  bindBanner();
+}
+
+/* ---------- boot ---------- */
+document.getElementById('settingsBtn').onclick=openSettings;
+document.getElementById('refreshBtn').onclick=load;
+document.getElementById('exitPresent').onclick=()=>document.body.classList.remove('present');
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(modalOpen) closeModal(); else document.body.classList.remove('present'); } });
+setInterval(()=>{ if(!modalOpen && !demoMode() && document.visibilityState==='visible') load(); }, 60000);
+if(!SECTIONS.some(s=>s.id===view) && view!=='agenda') view='setup';
+load();
+</script>
+</body>
+</html>
