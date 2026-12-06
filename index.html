@@ -68,7 +68,9 @@ tr.closed td{opacity:.55}
 .details{font-size:13px;white-space:pre-line;margin-bottom:4px;color:#374151}
 .cur{margin-top:6px;font-size:13px;background:#f6f9fc;border-radius:6px;padding:5px 7px}
 .cur div{white-space:pre-line}
-.upd .u{white-space:pre-line;margin-bottom:4px;max-height:7.5em;overflow:hidden}
+.upd .u{margin-bottom:6px;max-height:9em;overflow:hidden}
+.entryHead{display:flex;justify-content:space-between;align-items:center}
+.lastUpd{color:#4b5563}
 .pre{white-space:pre-line}
 .ta{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;resize:vertical;margin-bottom:6px}
 .lbl{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600;margin-top:8px}
@@ -352,6 +354,18 @@ function displayName(it){
 }
 function tplSteps(t){ return (t||[]).map(x=> typeof x==='string' ? {text:x,done:false}
   : {text:x.text, done:false, fields:(x.fields||[]).map(f=>Object.assign({}, f, {value:''}))}); }
+/* One status update as lines of "Person - update", with the person in bold.
+   Extra lines written as "Name - text" (e.g. a second person in the same entry) get the same treatment. */
+const PERSON_LINE = /^([A-Z][\w.&'’ ]{0,40}?)\s+[-–]\s+(.+)$/;
+function updLines(u){
+  const lines = String(u.text||'').split('\n');
+  return lines.map((line, k)=>{
+    if(k===0 && u.by) return `<b>${esc(u.by)}</b> - ${esc(line)}`;
+    const m = PERSON_LINE.exec(line.trim());
+    if(m && m[1].trim().split(/\s+/).length<=4) return `<b>${esc(m[1].trim())}</b> - ${esc(m[2])}`;
+    return esc(line);
+  }).join('<br>');
+}
 function stepLabel(p){ const v=(p.fields||[]).map(f=>f.value).filter(Boolean); return p.text + (v.length ? ': '+v.join(' · ') : ''); }
 function fieldHtml(f, i, j){
   const key = `${i}:${j}`, lbl = f.label ? `<span class="fl">${esc(f.label)}</span>` : '';
@@ -672,7 +686,7 @@ function rowHtml(it, { hasType, hasFz, mixed }){
     <td>${selectHtml('status', sec.statuses, it.status, 'st '+statusClass(it.status))}${it.closed?'<div class="company" style="font-size:12px">archived</div>':''}</td>
     <td class="pcell">${processHtml(it, filters.showDoneSteps)}</td>
     <td class="fcell">${followHtml(it)}</td>
-    <td class="upd">${(it.updates||[]).length>2?`<div class="d">+${it.updates.length-2} earlier</div>`:''}${lastUpd.map(u=>`<div class="u">${u.date?`<span class="d">🗓️ ${fmtShort(u.date)}</span> `:''}${u.by?`<b>${esc(u.by)}</b> – `:''}${esc(u.text)}</div>`).join('')}
+    <td class="upd">${(it.updates||[]).length>2?`<div class="d">+${it.updates.length-2} earlier</div>`:''}${lastUpd.map(u=>`<div class="u">${u.date?`<div class="d">🗓️ ${fmtShort(u.date)}</div>`:''}<div>${updLines(u)}</div></div>`).join('')}
       <div class="nextRow"><span>📌</span><input type="text" class="inl txt" data-f="nextAction" value="${esc(it.nextAction)}" placeholder="Next action (who / what)"></div>
       <textarea class="inl newupd" data-newupd rows="1" placeholder="+ Add update (Enter)"></textarea></td>
   </tr>`;
@@ -794,7 +808,7 @@ function openEditor(item, sectionId, prefill){
     $('procList').querySelectorAll('[data-del]').forEach(c=>c.onclick=()=>{ it.process.splice(+c.dataset.del,1); drawProc(); });
   }
   function drawLog(){
-    $('log').innerHTML = it.updates.length ? it.updates.map((u,i)=>`<div class="entry">${u.date?`<span style="color:var(--muted)">🗓️ ${fmtDate(u.date)}</span> · `:''}${u.by?`<b>${esc(u.by)}</b> – `:''}<span class="pre">${esc(u.text)}</span> <button class="x" data-ud="${i}" title="Remove">×</button></div>`).join('')
+    $('log').innerHTML = it.updates.length ? it.updates.map((u,i)=>`<div class="entry"><div class="entryHead">${u.date?`<span style="color:var(--muted)">🗓️ ${fmtDate(u.date)}</span>`:''}<button class="x" data-ud="${i}" title="Remove">×</button></div><div>${updLines(u)}</div></div>`).join('')
       : '<div style="color:var(--muted);font-size:13px">No updates yet.</div>';
     $('log').querySelectorAll('[data-ud]').forEach(b=>b.onclick=()=>{ if(confirmInline(b,'remove?')) { it.updates.splice(+b.dataset.ud,1); drawLog(); } });
     $('log').scrollTop = 1e6;
@@ -926,7 +940,7 @@ function renderAgenda(){
         ${it.nextAction?`<span class="printonly">📌 <b>${esc(it.nextAction)}</b>${it.assignedTo?' · '+esc(it.assignedTo):''}${it.followUpDate?` · follow up ${fmtShort(it.followUpDate)}`:''}<br></span>`:''}
         ${steps.length?`<div class="aProg">${progressBar(done, steps.length)}${nextStep?`<span class="company">next: ${esc(stepLabel(nextStep))}</span>`:''}</div>`:''}
         ${it.currentStatus?`📈 ${esc(firstLines(it.currentStatus,2))}<br>`:''}
-        ${last?`<span class="company">Last update${last.date?' '+fmtShort(last.date):''}${last.by?', '+esc(last.by):''}: ${esc(firstLines(last.text,2))}</span>`:''}
+        ${last?`<div class="lastUpd"><span class="company">Last update${last.date?' '+fmtShort(last.date):''}:</span> ${updLines({by:last.by, text:firstLines(last.text,2)})}</div>`:''}
       </div>
       <div class="aCtl noprint">
         <span class="nextRow"><span>📌</span><input type="text" class="inl txt" data-f="nextAction" value="${esc(it.nextAction)}" placeholder="Next action (who / what)"></span>
