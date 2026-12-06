@@ -126,6 +126,12 @@ tr.closed td{opacity:.55}
 .seg button{border:0;background:#fff;padding:4px 10px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--muted)}
 .seg button+button{border-left:1px solid var(--line)}
 .seg button.on{background:var(--accent);color:#fff}
+.rb{padding-left:12px;position:relative}.rb:before{content:'•';position:absolute;left:2px;color:var(--muted)}
+.rbi:before{content:'• ';color:var(--muted)}
+.rgap{height:6px}
+.psub{flex-basis:100%;font-size:12.5px;color:#4b5563;margin:1px 0 3px}
+.pstep.done .psub{color:var(--muted)}
+.boldBtn{min-width:30px;font-size:13px}
 .rowBtns{display:flex;gap:4px;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);flex-wrap:wrap}
 .mini{border:1px solid var(--line);background:#fff;border-radius:6px;font-size:11px;padding:1px 7px;cursor:pointer;color:var(--muted)}
 .mini:hover{color:var(--accent);border-color:var(--accent)}
@@ -387,16 +393,29 @@ function displayName(it){
 }
 function tplSteps(t){ return (t||[]).map(x=> typeof x==='string' ? {text:x,done:false}
   : {text:x.text, done:false, fields:(x.fields||[]).map(f=>Object.assign({}, f, {value:''}))}); }
+/* Simple formatting: **bold**, lines starting with "- " become bullets, blank lines become spacing. */
+const inl = s => esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+const plain = s => String(s||'').replace(/\*\*/g,'');
+function rich(s){
+  return String(s||'').split('\n').map(line=>{
+    const b = /^\s*[-•▪]\s+(.*)$/.exec(line);
+    if(b) return `<div class="rb">${inl(b[1])}</div>`;
+    return line.trim() ? `<div>${inl(line)}</div>` : '<div class="rgap"></div>';
+  }).join('');
+}
+/* A step's first line is the step; any further lines show underneath as smaller notes. */
+function stepText(t){ const [first, ...rest] = String(t||'').split('\n'); return `<span class="ptxt">${inl(first)}</span>${rest.join('').trim()?`<div class="psub">${rich(rest.join('\n'))}</div>`:''}`; }
 /* One status update as lines of "Person - update", with the person in bold.
    Extra lines written as "Name - text" (e.g. a second person in the same entry) get the same treatment. */
 const PERSON_LINE = /^([A-Z][\w.&'’ ]{0,40}?)\s+[-–]\s+(.+)$/;
 function updLines(u){
   const lines = String(u.text||'').split('\n');
   return lines.map((line, k)=>{
-    if(k===0 && u.by) return `<b>${esc(u.by)}</b> - ${esc(line.replace(/^\s*[-–•]\s*/,''))}`;
+    if(k===0 && u.by) return `<b>${esc(u.by)}</b> - ${inl(line.replace(/^\s*[-–•]\s*/,''))}`;
     const m = PERSON_LINE.exec(line.trim());
-    if(m && m[1].trim().split(/\s+/).length<=4) return `<b>${esc(m[1].trim())}</b> - ${esc(m[2])}`;
-    return esc(line);
+    if(m && m[1].trim().split(/\s+/).length<=4) return `<b>${esc(m[1].trim())}</b> - ${inl(m[2])}`;
+    const bl = /^\s*[-•▪]\s+(.*)$/.exec(line); if(bl) return `<span class="rbi">${inl(bl[1])}</span>`;
+    return inl(line);
   }).join('<br>');
 }
 /* Checklist look per item: 'box' (square tick boxes), 'circle' (round tick boxes) or 'number' (numbered circles).
@@ -405,6 +424,13 @@ const listStyleOf = it => (((it.process||[])[0]||{}).style === 'number') ? 'numb
 function tickHtml(style, i, done, attr){
   const face = style==='number' ? (done ? '✓' : String(i+1)) : (done ? '✓' : '');
   return `<label class="tick ${style} ${done?'on':''}" title="${done?'Untick':'Tick'}"><input type="checkbox" ${attr}="${i}" ${done?'checked':''}><span>${face}</span></label>`;
+}
+/* A new update is signed with your name, unless it starts with "Name - …", then it's signed as that person. */
+function newUpdate(v){
+  const [first, ...rest] = v.split('\n');
+  const m = PERSON_LINE.exec(first.trim());
+  if(m && m[1].trim().split(/\s+/).length<=4) return { date:todayStr(), by:m[1].trim(), text:[m[2], ...rest].join('\n') };
+  return { date:todayStr(), by:settings.name||'', text:v };
 }
 function stepLabel(p){ const v=(p.fields||[]).map(f=>f.value).filter(Boolean); return p.text + (v.length ? ': '+v.join(' · ') : ''); }
 function fieldHtml(f, i, j){
@@ -621,7 +647,7 @@ function bindInline(root){
   root.querySelectorAll('[data-plus]').forEach(b=>b.onclick=()=>patchItem(idOf(b), it=>{ it.followUpDate = addDays(it.followUpDate, +b.dataset.plus); }));
   root.querySelectorAll('[data-newupd]').forEach(inp=>inp.onkeydown=e=>{
     if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); const v=inp.value.trim(); if(!v) return; const id=idOf(inp); inp.value=''; inp.blur();
-      patchItem(id, it=>{ it.updates = (it.updates||[]).concat([{date:todayStr(), by:settings.name||'', text:v}]); }); }
+      patchItem(id, it=>{ it.updates = (it.updates||[]).concat([newUpdate(v)]); }); }
   });
   root.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEditor(items.find(i=>i.id===idOf(b))));
   root.querySelectorAll('[data-sf]').forEach(el=>{
@@ -714,16 +740,16 @@ function processHtml(it, showDone){
   const steps = it.process||[], done = steps.filter(p=>p.done).length;
   let h = '';
   if(it.topic) h += `<div class="topic">ℹ️ ${esc(it.topic)}</div>`;
-  if(it.details) h += `<div class="details">${esc(it.details)}</div>`;
+  if(it.details) h += `<div class="details">${rich(it.details)}</div>`;
   if(steps.length){
     if(!showDone&&done) h += `<div class="progress">${done} ticked step${done>1?'s':''} hidden</div>`;
     h += `<div class="proc">`;
     steps.forEach((p,i)=>{ if(p.done && !showDone) return;
-      h += `<div class="pstep ${p.done?'done':''}">${tickHtml(listStyleOf(it), i, p.done, 'data-step')}<div class="pbody"><span class="ptxt">${esc(p.text)}${(p.fields||[]).length?':':''}</span>${(p.fields||[]).map((f,j)=>fieldHtml(f,i,j)).join('')}</div></div>`; });
+      h += `<div class="pstep ${p.done?'done':''}">${tickHtml(listStyleOf(it), i, p.done, 'data-step')}<div class="pbody">${stepText(p.text)}${(p.fields||[]).length?'<span class="ptxt">:</span>':''}${(p.fields||[]).map((f,j)=>fieldHtml(f,i,j)).join('')}</div></div>`; });
     h += '</div>';
   }
   if(steps.length) h += progressBar(done, steps.length);
-  if(it.currentStatus) h += `<div class="cur"><b>📈 Current status</b><div>${esc(it.currentStatus)}</div></div>`;
+  if(it.currentStatus) h += `<div class="cur"><b>📈 Current status</b><div>${rich(it.currentStatus)}</div></div>`;
   return h;
 }
 function selectHtml(field, options, cur, cls){
@@ -828,6 +854,7 @@ function openEditor(item, sectionId, prefill){
       <textarea id="e_details" class="ta" rows="2" placeholder="Notes / description (optional)">${esc(it.details)}</textarea>
       <div class="styleRow"><button class="btn small" id="notesToSteps" title="Each line of the notes becomes a step you can tick">↳ Turn notes into steps</button>
         <span class="spacer"></span><span class="company">Checklist look:</span>
+        <button class="btn small boldBtn" id="boldBtn" title="Bold the selected text (Ctrl+B)"><b>B</b></button>
         <div class="seg" id="styleSeg"><button data-style="circle">○ Circles</button><button data-style="number">① Numbers</button></div></div>
       <div id="procList"></div>
       <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
@@ -885,17 +912,28 @@ function openEditor(item, sectionId, prefill){
     $('log').querySelectorAll('[data-ud]').forEach(b=>b.onclick=()=>{ if(confirmInline(b,'remove?')) { it.updates.splice(+b.dataset.ud,1); drawLog(); } });
     $('log').scrollTop = 1e6;
   }
-  function addUpdate(){ const v=$('newUpd').value.trim(); if(!v) return; it.updates.push({date:todayStr(), by:settings.name||'', text:v}); $('newUpd').value=''; drawLog(); }
+  function addUpdate(){ const v=$('newUpd').value.trim(); if(!v) return; it.updates.push(newUpdate(v)); $('newUpd').value=''; drawLog(); }
   drawProc(); drawLog(); bindFields();
   if(isNew) $('e_client').focus();
 
+  $('boldBtn').onmousedown=e=>{ e.preventDefault(); boldSelection(lastText); };
   drawStyle();
   $('styleSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ style=b.dataset.style; drawStyle(); drawProc(); });
   $('notesToSteps').onclick=()=>{
-    const lines=$('e_details').value.split('\n').map(l=>l.trim().replace(/^([-–•▪]|\d+[.):])\s*/,'').trim()).filter(Boolean);
-    if(!lines.length){ flash($('notesToSteps'),'No notes to convert'); return; }
-    lines.forEach(t=>it.process.push({text:t,done:false})); $('e_details').value=''; drawProc();
-    toast(`${lines.length} lines turned into steps. Tidy them up, then Save.`);
+    const raw=$('e_details').value.split('\n');
+    const NUM=/^\s*\d+\s*[.):]\s*/;
+    const steps=[];
+    if(raw.some(l=>NUM.test(l))){
+      // numbered: each "1." line starts a step; following lines sit under it; lines before the first number become the Topic
+      const intro=[];
+      raw.forEach(l=>{ if(NUM.test(l)) steps.push([l.replace(NUM,'').trim()]); else if(steps.length) steps[steps.length-1].push(l.trimEnd()); else if(l.trim()) intro.push(l.trim()); });
+      if(intro.length && !$('e_topic').value.trim()) $('e_topic').value = plain(intro.join(' ')).replace(/:$/,'');
+      else if(intro.length) steps.unshift([intro.join(' ')]);
+    } else raw.map(l=>l.trim().replace(/^[-–•▪]\s*/,'')).filter(Boolean).forEach(l=>steps.push([l]));
+    if(!steps.length){ flash($('notesToSteps'),'No notes to convert'); return; }
+    steps.forEach(lines=>{ while(lines.length && !lines[lines.length-1].trim()) lines.pop(); it.process.push({text:lines.join('\n'),done:false}); });
+    $('e_details').value=''; if(it.process.length && steps.some(x=>x.length>1)) style='number'; drawStyle(); drawProc();
+    toast(`Made ${steps.length} step${steps.length>1?'s':''}. Check them, then Save.`);
   };
   $('addStep').onclick=()=>{ it.process.push({text:'',done:false}); drawProc(); const ins=$('procList').querySelectorAll('[data-t]'); ins[ins.length-1].focus(); };
   $('useTpl').onclick=()=>{ const t=templateFor(it.section, $('e_type')?$('e_type').value:''); if(!t){ flash($('useTpl'),'No template for this'); return; }
@@ -928,6 +966,25 @@ function toast(msg, actionLabel, fn){
   if(actionLabel) div.querySelector('button').onclick=()=>{ div.remove(); fn(); };
   document.body.appendChild(div); setTimeout(()=>div.remove(), 7000);
 }
+/* Bold: wrap the selected text in **…** (Ctrl+B / Cmd+B in any text box, or the B button in Expand). */
+let lastText = null;
+document.addEventListener('focusin', e=>{ if(e.target.matches && e.target.matches('textarea, input[type=text]')) lastText = e.target; });
+function boldSelection(el){
+  if(!el || !document.body.contains(el)) return;
+  const a=el.selectionStart, b=el.selectionEnd, v=el.value;
+  if(a===b){ el.setRangeText('****', a, b, 'end'); el.setSelectionRange(a+2, a+2); }
+  else {
+    const sel=v.slice(a,b);
+    if(/^\*\*.*\*\*$/s.test(sel)) el.setRangeText(sel.slice(2,-2), a, b, 'select');
+    else el.setRangeText('**'+sel+'**', a, b, 'select');
+  }
+  el.focus(); el.dispatchEvent(new Event('input', {bubbles:true}));
+}
+document.addEventListener('keydown', e=>{
+  if((e.ctrlKey||e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase()==='b' && e.target.matches && e.target.matches('textarea, input[type=text]')){
+    e.preventDefault(); boldSelection(e.target);
+  }
+});
 function closeModal(){ document.getElementById('modalRoot').innerHTML=''; modalOpen=false; }
 function confirmInline(btn,msg){ if(btn.dataset.armed){ return true; } btn.dataset.armed='1'; const old=btn.textContent; btn.textContent=msg||'Click again to confirm'; setTimeout(()=>{ delete btn.dataset.armed; btn.textContent=old; },3000); return false; }
 function flash(btn,msg){ const old=btn.textContent; btn.textContent=msg; setTimeout(()=>btn.textContent=old,1800); }
@@ -1035,8 +1092,8 @@ function renderAgenda(){
       <div class="line2">
         ${it.topic?`ℹ️ ${esc(it.topic)}<br>`:''}
         ${it.nextAction?`<span class="printonly">📌 <b>${esc(it.nextAction)}</b>${it.assignedTo?' · '+esc(it.assignedTo):''}${it.followUpDate?` · follow up ${fmtShort(it.followUpDate)}`:''}<br></span>`:''}
-        ${steps.length?`<div class="aProg">${progressBar(done, steps.length)}${nextStep?`<span class="company">next: ${esc(stepLabel(nextStep))}</span>`:''}</div>`:''}
-        ${it.currentStatus?`📈 ${esc(firstLines(it.currentStatus,2))}<br>`:''}
+        ${steps.length?`<div class="aProg">${progressBar(done, steps.length)}${nextStep?`<span class="company">next: ${esc(plain(stepLabel(nextStep).split('\n')[0]))}</span>`:''}</div>`:''}
+        ${it.currentStatus?`📈 ${inl(firstLines(it.currentStatus,2))}<br>`:''}
         ${last?`<div class="lastUpd"><span class="company">Last update${last.date?' '+fmtShort(last.date):''}:</span> ${updLines({by:last.by, text:firstLines(last.text,2)})}</div>`:''}
       </div>
       <div class="aCtl noprint">
