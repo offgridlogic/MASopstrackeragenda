@@ -529,8 +529,7 @@ function tabStyle(id){ const c = TAB_COLORS[id] || TAB_COLORS.setup; return `--t
 function renderTabs(){
   applyTabColors();
   const nav = document.getElementById('tabs');
-  const mineN = settings.name ? items.filter(i=>!isDone(i) && i.assignedTo===settings.name).length : 0;
-  nav.innerHTML = `<button class="${view==='mine'?'active':''}" style="${tabStyle('mine')}" data-view="mine">👤 My items<span class="count">${mineN}</span></button>` + SECTIONS.map(s=>{
+  nav.innerHTML = SECTIONS.map(s=>{
     const n = items.filter(i=>i.section===s.id && !isDone(i)).length;
     return `<button class="${view===s.id?'active':''}" style="${tabStyle(s.id)}" data-view="${s.id}">${esc(s.name)}<span class="count">${n}</span></button>`;
   }).join('') + `<button class="agendaTab ${view==='agenda'?'active':''}" style="${tabStyle('agenda')}" data-view="agenda">📋 Meeting Agenda</button>`;
@@ -1086,7 +1085,7 @@ document.getElementById('refreshBtn').onclick=load;
 document.getElementById('exitPresent').onclick=()=>document.body.classList.remove('present');
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(modalOpen) closeModal(); else document.body.classList.remove('present'); } });
 setInterval(()=>{ if(!modalOpen && !demoMode() && document.visibilityState==='visible' && !typingInMain() && !Object.keys(inFlight).length) load(); }, 60000);
-if(!SECTIONS.some(s=>s.id===view) && view!=='agenda' && view!=='mine') view='setup';
+if(!SECTIONS.some(s=>s.id===view) && view!=='agenda') view='setup';   // 'My items' tab removed
 load();
 </script>
 </body>
