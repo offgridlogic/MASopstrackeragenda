@@ -159,9 +159,19 @@ input.inl.date.overdue{color:var(--red)}input.inl.date.due{color:#b06d00}
 .plus button{border:1px solid var(--line);background:#fff;border-radius:6px;font-size:11px;padding:2px 6px;cursor:pointer;color:var(--muted)}
 .plus button:hover{color:var(--ink);border-color:#cbd0d6}
 .proc{display:flex;flex-direction:column;gap:1px}
-.pstep{display:flex;gap:6px;align-items:flex-start;font-size:13px;cursor:pointer;padding:1px 0}
-.pstep input{margin-top:3px}
-.pstep.done span{text-decoration:line-through;color:var(--muted)}
+.pstep{display:flex;gap:6px;align-items:flex-start;font-size:13px;padding:1px 0}
+.pstep input[type=checkbox]{cursor:pointer;margin-top:3px;flex:none}
+.pbody{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px;min-width:0}
+.pstep.done .ptxt{text-decoration:line-through;color:var(--muted)}
+.sf{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 4px;background:#fff;color:var(--ink);max-width:150px}
+.sf.txt{width:105px}
+select.sf{color:var(--muted)} select.sf.set{color:var(--ink);font-weight:600;background:#f3f7ff}
+input.sf[type=date]{width:128px}
+.fl{font-size:11px;color:var(--muted)}
+.stepMain{flex:1;display:flex;flex-direction:column;gap:3px}
+.stepFields{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-left:6px}
+
+
 .nextRow{display:flex;align-items:center;gap:2px;margin-top:6px}
 .nextRow .txt{flex:1;font-weight:600;min-width:120px}
 textarea.newupd{width:100%;resize:vertical;margin-top:4px;border:1px dashed var(--line);min-height:30px}
@@ -257,14 +267,25 @@ const SECTIONS = [
     statuses:['To Discuss','To Structure','To Implement','Ongoing','Pending','Done'],
     stuck:['Pending'], done:['Done'], discuss:['To Discuss'] },
 ];
-/* Process checklist templates: by type first, otherwise by section id. */
+/* Process checklist templates: by type first, otherwise by section id.
+   A step is either plain text, or { text, fields:[...] } where each field is
+   { type:'text', placeholder } | { type:'date', label } | { type:'select', options:[...] }  */
 const TEMPLATES = {
   /* Company & Visa Setup */
-  'accounting & tax': ['group chat created','monthly agreed fee: (enter amount)','KYC Documents',
-    'Services Agreement: (w/o Audit | w/ Audit | custom)','Stripe subscription link'],
-  'company & visa': ['WA group chat created','Setup fee: (enter amount)','KYC Documents','Company Formation Service Agreement',
-    'Company Documents Issued','Evisa: submitted','Dubai arrival date: (enter confirmed/tentative date)','Medical and Biometrics',
-    'Residence Visa','EID','Convert SIM','CIT Registration: (90 days deadline)','Bank Setup'],
+  'accounting & tax': ['group chat created',
+    { text:'Monthly agreed fee', fields:[{ type:'text', placeholder:'amount' }] },
+    'KYC Documents',
+    { text:'Services Agreement', fields:[{ type:'select', options:['w/o Audit','w/ Audit','custom'] }] },
+    'Stripe subscription link'],
+  'company & visa': ['WA group chat created',
+    { text:'Setup fee', fields:[{ type:'text', placeholder:'amount' }] },
+    'KYC Documents','Company Formation Service Agreement','Company Documents Issued',
+    { text:'Evisa', fields:[{ type:'select', options:['submitted','pending','issued','rejected'] }] },
+    { text:'Dubai arrival date', fields:[{ type:'date' }, { type:'select', options:['confirmed','tentative'] }] },
+    'Medical and Biometrics','Residence Visa','Emirates ID',
+    { text:'Convert SIM', fields:[{ type:'text', placeholder:'number' }] },
+    { text:'CIT Registration', fields:[{ type:'date', label:'deadline' }, { type:'select', options:['not started','in progress','submitted','issued'] }] },
+    { text:'Bank Setup', fields:[{ type:'select', options:['not started','guide sent','account opening','account approved','access requested','access given'] }] }],  // Bank Setup options: DRAFT
   'new visa': ['WA group chat created','Visa fee: (enter amount)','KYC Documents','Evisa: submitted',
     'Dubai arrival date: (enter confirmed/tentative date)','Medical and Biometrics','Residence Visa','EID'],          // DRAFT
   'new company only': ['WA group chat created','Setup fee: (enter amount)','KYC Documents','Company Formation Service Agreement',
@@ -329,6 +350,18 @@ function displayName(it){
   if(sec.companyFirst) return { main: it.company || it.client, sub: it.company && it.client ? it.client : '' };
   return { main: it.client || it.company, sub: it.client && it.company ? it.company : '' };
 }
+function tplSteps(t){ return (t||[]).map(x=> typeof x==='string' ? {text:x,done:false}
+  : {text:x.text, done:false, fields:(x.fields||[]).map(f=>Object.assign({}, f, {value:''}))}); }
+function stepLabel(p){ const v=(p.fields||[]).map(f=>f.value).filter(Boolean); return p.text + (v.length ? ': '+v.join(' · ') : ''); }
+function fieldHtml(f, i, j){
+  const key = `${i}:${j}`, lbl = f.label ? `<span class="fl">${esc(f.label)}</span>` : '';
+  if(f.type==='select'){
+    const opts=['',...(f.options||[])].concat(f.value && !(f.options||[]).includes(f.value)?[f.value]:[]);
+    return `${lbl}<select class="sf ${f.value?'set':''}" data-sf="${key}">${opts.map(o=>`<option value="${esc(o)}" ${o===f.value?'selected':''}>${esc(o||'select…')}</option>`).join('')}</select>`;
+  }
+  if(f.type==='date') return `${lbl}<input type="date" class="sf" data-sf="${key}" value="${esc(f.value||'')}">`;
+  return `${lbl}<input type="text" class="sf txt" data-sf="${key}" value="${esc(f.value||'')}" placeholder="${esc(f.placeholder||'')}">`;
+}
 function templateFor(sectionId, type){ return TEMPLATES[type] || (!type || !sectionById(sectionId).types ? TEMPLATES[sectionId] : null) || TEMPLATES[sectionId]; }
 function statusClass(s){
   const t = String(s||'').toLowerCase();
@@ -386,7 +419,7 @@ function seedDemo(){
   const demo = [
     { section:'setup', dateOfConcern:add(-7), client:'Sample Client A', company:'Example Trading FZCO', type:'accounting & tax',
       assignedTo:'Ellaine', status:'pending payment', followUpDate:add(-1), nextAction:'Ellaine to follow up on payment',
-      process: TEMPLATES['accounting & tax'].map((x,i)=>({text:x,done:i<1})), currentStatus:'waiting for client to provide details to send invoice',
+      process: tplSteps(TEMPLATES['accounting & tax']).map((x,i)=>Object.assign(x,{done:i<1})), currentStatus:'waiting for client to provide details to send invoice',
       updates:[{date:add(-7),by:'Ellaine',text:'Followed up on pending documents'},{date:add(-5),by:'Ellaine',text:'Client still gathering documentation'}], discuss:false },
     { section:'concerns', dateOfConcern:add(-1), client:'Sample Client D', company:'Test Co', topic:'VAT filing turnaround',
       assignedTo:'Cecille', status:'Waiting - client decision', followUpDate:add(2), nextAction:'Call client to agree resolution',
@@ -519,6 +552,13 @@ function bindInline(root){
       patchItem(id, it=>{ it.updates = (it.updates||[]).concat([{date:todayStr(), by:settings.name||'', text:v}]); }); }
   });
   root.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEditor(items.find(i=>i.id===idOf(b))));
+  root.querySelectorAll('[data-sf]').forEach(el=>{
+    const [i,j]=el.dataset.sf.split(':').map(Number);
+    const commit=()=>{ const id=idOf(el); const cur=items.find(x=>x.id===id); const f=cur&&cur.process[i]&&cur.process[i].fields&&cur.process[i].fields[j];
+      if(f && (f.value||'')!==el.value) patchItem(id, it=>{ it.process[i].fields[j].value = el.value; }); };
+    if(el.tagName==='SELECT' || el.type==='date') el.onchange=commit;
+    else { el.onblur=commit; el.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); el.blur(); } }; }
+  });
   root.querySelectorAll('[data-dup]').forEach(b=>b.onclick=()=>duplicateItem(items.find(i=>i.id===idOf(b))));
   root.querySelectorAll('[data-next]').forEach(b=>b.onclick=()=>createNext(items.find(i=>i.id===idOf(b))));
 }
@@ -531,7 +571,7 @@ async function createNext(src){
   const tgt = sectionById(r.section);
   const it = { id:nextId(src), section:tgt.id, dateOfConcern:todayStr(), client:src.client, company:src.company, type:'',
     assignedTo:'', status:tgt.statuses[0], followUpDate:'', nextAction:'', topic:'', details:'', currentStatus:'', freezone:src.freezone||'',
-    process:(templateFor(tgt.id,'')||[]).map(t=>({text:t,done:false})),
+    process:tplSteps(templateFor(tgt.id,'')),
     updates:[{date:todayStr(), by:settings.name||'', text:`Created from ${sectionById(src.section).name} (${src.status})`}],
     discuss:false, closed:false, createdAt:new Date().toISOString(), updatedBy:settings.name||'' };
   const res = await api.save(it, '');
@@ -599,7 +639,7 @@ function processHtml(it, showDone){
     if(!showDone&&done) h += `<div class="progress">${done} ticked step${done>1?'s':''} hidden</div>`;
     h += `<div class="proc">`;
     steps.forEach((p,i)=>{ if(p.done && !showDone) return;
-      h += `<label class="pstep ${p.done?'done':''}"><input type="checkbox" data-step="${i}" ${p.done?'checked':''}><span>${esc(p.text)}</span></label>`; });
+      h += `<div class="pstep ${p.done?'done':''}"><input type="checkbox" data-step="${i}" ${p.done?'checked':''}><div class="pbody"><span class="ptxt">${esc(p.text)}${(p.fields||[]).length?':':''}</span>${(p.fields||[]).map((f,j)=>fieldHtml(f,i,j)).join('')}</div></div>`; });
     h += '</div>';
   }
   if(steps.length) h += progressBar(done, steps.length);
@@ -672,14 +712,14 @@ function duplicateItem(src){
   const t = templateFor(src.section, src.type);
   openEditor(null, src.section, {
     client:src.client, company:src.company, type:src.type, assignedTo:src.assignedTo, freezone:src.freezone||'', topic:src.topic||'',
-    process: (t || (src.process||[]).map(p=>p.text)).map(x=>({text:x,done:false})),
+    process: t ? tplSteps(t) : (src.process||[]).map(p=>({text:p.text, done:false, fields:p.fields?p.fields.map(f=>Object.assign({},f,{value:''})):undefined})),
     _copyOf: displayName(src).main });
 }
 function openEditor(item, sectionId, prefill){
   const isNew = !item;
   const it = isNew ? { id:uid(), section:sectionId, dateOfConcern:todayStr(), client:'', company:'', type:'', assignedTo:'',
       status:'', followUpDate:'', nextAction:'', topic:'', details:'', currentStatus:'', freezone:'',
-      process: (templateFor(sectionId,'')||[]).map(t=>({text:t,done:false})), updates:[], discuss:false, closed:false, createdAt:new Date().toISOString() }
+      process: tplSteps(templateFor(sectionId,'')), updates:[], discuss:false, closed:false, createdAt:new Date().toISOString() }
     : JSON.parse(JSON.stringify(item));
   const copyOf = prefill && prefill._copyOf; if(prefill){ delete prefill._copyOf; Object.assign(it, prefill); }
   ['topic','details','currentStatus','freezone','nextAction'].forEach(k=>{ if(it[k]==null) it[k]=''; });
@@ -735,19 +775,22 @@ function openEditor(item, sectionId, prefill){
   }
   function bindFields(){
     if($('e_type')) $('e_type').onchange=()=>{ const t=templateFor(it.section,$('e_type').value); if(!t) return;
-      if(!it.process.length || it.process.every(p=>!p.done && !p.text.trim()) || isNew) { it.process=t.map(x=>({text:x,done:false})); drawProc(); }
-      else toast('This item already has steps.', 'Replace with blank template', ()=>{ it.process=t.map(x=>({text:x,done:false})); drawProc(); }); };
+      if(!it.process.length || it.process.every(p=>!p.done && !p.text.trim()) || isNew) { it.process=tplSteps(t); drawProc(); }
+      else toast('This item already has steps.', 'Replace with blank template', ()=>{ it.process=tplSteps(t); drawProc(); }); };
     $('e_section').onchange=()=>{ readFields(); it.section=$('e_section').value; sec=sectionById(it.section);
       $('formFields').innerHTML=fields(); $('secName').textContent=sec.name; $('discussLbl').textContent=sec.discussLabel||'Discuss in next meeting'; bindFields(); };
   }
   function drawProc(){
     $('procList').innerHTML = it.process.map((p,i)=>`<div class="checkRow ${p.done?'done':''}">
-      <input type="checkbox" data-i="${i}" ${p.done?'checked':''}><textarea rows="1" data-t="${i}">${esc(p.text)}</textarea><button class="x" data-dupstep="${i}" title="Duplicate this step">⧉</button><button class="x" data-del="${i}" title="Remove">×</button></div>`).join('')
+      <input type="checkbox" data-i="${i}" ${p.done?'checked':''}><div class="stepMain"><textarea rows="1" data-t="${i}">${esc(p.text)}</textarea>${(p.fields||[]).length?`<div class="stepFields">${p.fields.map((f,j)=>fieldHtml(f,i,j)).join('')}</div>`:''}</div><button class="x" data-dupstep="${i}" title="Duplicate this step">⧉</button><button class="x" data-del="${i}" title="Remove">×</button></div>`).join('')
       || '<div style="color:var(--muted);font-size:13px;padding:4px 0">No steps.</div>';
     $('procList').querySelectorAll('[data-i]').forEach(c=>c.onchange=()=>{ it.process[c.dataset.i].done=c.checked; drawProc(); });
     const grow = c=>{ c.style.height='auto'; c.style.height=c.scrollHeight+'px'; };
     $('procList').querySelectorAll('[data-t]').forEach(c=>{ grow(c); c.oninput=()=>{ it.process[c.dataset.t].text=c.value; grow(c); }; });
-    $('procList').querySelectorAll('[data-dupstep]').forEach(c=>c.onclick=()=>{ const i=+c.dataset.dupstep; it.process.splice(i+1,0,{text:it.process[i].text,done:false}); drawProc(); const t=$('procList').querySelector(`[data-t="${i+1}"]`); t.focus(); t.setSelectionRange(t.value.length,t.value.length); });
+    $('procList').querySelectorAll('[data-sf]').forEach(el=>{ const [i,j]=el.dataset.sf.split(':').map(Number);
+      const set=()=>{ it.process[i].fields[j].value=el.value; el.classList.toggle('set', !!el.value); }; el.oninput=set; el.onchange=set; });
+    $('procList').querySelectorAll('[data-dupstep]').forEach(c=>c.onclick=()=>{ const i=+c.dataset.dupstep; const src=it.process[i];
+      it.process.splice(i+1,0,{text:src.text,done:false,fields:src.fields?src.fields.map(f=>Object.assign({},f,{value:''})):undefined}); drawProc(); const t=$('procList').querySelector(`[data-t="${i+1}"]`); t.focus(); t.setSelectionRange(t.value.length,t.value.length); });
     $('procList').querySelectorAll('[data-del]').forEach(c=>c.onclick=()=>{ it.process.splice(+c.dataset.del,1); drawProc(); });
   }
   function drawLog(){
@@ -762,7 +805,7 @@ function openEditor(item, sectionId, prefill){
 
   $('addStep').onclick=()=>{ it.process.push({text:'',done:false}); drawProc(); const ins=$('procList').querySelectorAll('[data-t]'); ins[ins.length-1].focus(); };
   $('useTpl').onclick=()=>{ const t=templateFor(it.section, $('e_type')?$('e_type').value:''); if(!t){ flash($('useTpl'),'No template for this'); return; }
-    const have=new Set(it.process.map(p=>p.text)); t.forEach(x=>{ if(!have.has(x)) it.process.push({text:x,done:false}); }); drawProc(); };
+    const have=new Set(it.process.map(p=>p.text)); tplSteps(t).forEach(x=>{ if(!have.has(x.text)) it.process.push(x); }); drawProc(); };
   $('addUpd').onclick=addUpdate;
   $('newUpd').onkeydown=e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); addUpdate(); } };
   $('cancelBtn').onclick=closeModal;
@@ -881,7 +924,7 @@ function renderAgenda(){
       <div class="line2">
         ${it.topic?`ℹ️ ${esc(it.topic)}<br>`:''}
         ${it.nextAction?`<span class="printonly">📌 <b>${esc(it.nextAction)}</b>${it.assignedTo?' · '+esc(it.assignedTo):''}${it.followUpDate?` · follow up ${fmtShort(it.followUpDate)}`:''}<br></span>`:''}
-        ${steps.length?`<div class="aProg">${progressBar(done, steps.length)}${nextStep?`<span class="company">next: ${esc(nextStep.text)}</span>`:''}</div>`:''}
+        ${steps.length?`<div class="aProg">${progressBar(done, steps.length)}${nextStep?`<span class="company">next: ${esc(stepLabel(nextStep))}</span>`:''}</div>`:''}
         ${it.currentStatus?`📈 ${esc(firstLines(it.currentStatus,2))}<br>`:''}
         ${last?`<span class="company">Last update${last.date?' '+fmtShort(last.date):''}${last.by?', '+esc(last.by):''}: ${esc(firstLines(last.text,2))}</span>`:''}
       </div>
