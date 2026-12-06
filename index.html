@@ -29,11 +29,14 @@ header.top .spacer{flex:1}
 .btn.primary:hover{filter:brightness(.95)}
 .btn.danger{color:var(--red)}
 .btn.small{padding:4px 9px;font-size:12px}
-nav.tabs{display:flex;gap:4px;padding:10px 22px 0;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--line)}
-nav.tabs button{border:0;background:none;padding:10px 10px;font-size:13.5px;cursor:pointer;border-bottom:3px solid transparent;color:var(--muted);font-weight:500}
-nav.tabs button.active{color:var(--ink);border-bottom-color:var(--accent)}
-nav.tabs .count{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:#eef0f3;font-size:12px;text-align:center}
-nav.tabs .agendaTab{margin-left:auto;color:var(--teal)}
+nav.tabs{display:flex;gap:3px;padding:12px 22px 0;flex-wrap:wrap;align-items:flex-end;background:#fff;border-bottom:4px solid var(--accent)}
+nav.tabs button{position:relative;border:1px solid color-mix(in srgb, var(--tc) 35%, white);border-bottom:0;background:var(--tt);color:var(--ti);
+  padding:8px 13px 7px;font-size:13.5px;font-weight:600;cursor:pointer;border-radius:11px 11px 0 0;opacity:.85;transition:opacity .15s, padding .15s}
+nav.tabs button:hover{opacity:1}
+nav.tabs button.active{background:var(--tc);color:#fff;border-color:var(--tc);opacity:1;padding-top:11px;padding-bottom:8px}
+nav.tabs .count{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:rgba(255,255,255,.65);color:var(--ti);font-size:12px;text-align:center}
+nav.tabs button.active .count{background:rgba(255,255,255,.25);color:#fff}
+nav.tabs .agendaTab{margin-left:auto}
 main{padding:18px 22px 60px}
 .banner{background:#fff7e0;border:1px solid #f3d98b;border-radius:8px;padding:10px 14px;margin-bottom:14px}
 .banner.err{background:#fdecea;border-color:#f5c2bd}
@@ -42,10 +45,10 @@ main{padding:18px 22px 60px}
 .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .filters input,.filters select{border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:#fff}
 table.grid{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line)}
-table.grid th{background:var(--head);color:var(--headInk);font-weight:600;text-align:left;padding:9px 10px;font-size:13px;border-bottom:2px solid #f1dc95;white-space:nowrap}
-table.grid td{padding:10px;vertical-align:top;border-bottom:2px solid #fbeaa9}
+table.grid th{background:var(--head);color:var(--headInk);font-weight:600;text-align:left;padding:9px 10px;font-size:13px;border-bottom:2px solid var(--accent);white-space:nowrap}
+table.grid td{padding:10px;vertical-align:top;border-bottom:2px solid var(--rowLine,#fbeaa9)}
 table.grid tr.row{cursor:pointer}
-table.grid tr.row:hover td{background:#fffdf3}
+table.grid tr.row:hover td{background:color-mix(in srgb, var(--head) 25%, white)}
 tr.closed td{opacity:.55}
 .client{font-weight:700}
 .company{color:var(--muted)}
@@ -182,7 +185,7 @@ textarea.newupd{width:100%;resize:vertical;margin-top:4px;border:1px dashed var(
 .edit:hover{color:var(--accent)}
 .nextBtn{margin-top:6px;border-color:var(--teal);color:var(--teal)}
 .moved{margin-top:6px;font-size:12px;color:var(--green)}
-.secTag{font-size:11px;font-weight:700;color:var(--teal);text-transform:uppercase;letter-spacing:.03em;margin-bottom:3px}
+.secTag{display:inline-block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;margin-bottom:4px;padding:1px 6px;border-radius:5px}
 .grpHead{margin:18px 0 8px;font-size:16px}
 .aCtl{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:8px;padding:8px;background:#fafafa;border-radius:8px}
 .aCtl .nextRow{margin-top:0;flex:1;min-width:240px}
@@ -236,6 +239,17 @@ body.present .exitPresent{display:inline-block}
 const SETUP_STATUSES = ['pending payment','pending documents','pending KYC approval','follow up','submit application',
   'IN PROGRESS - application','documents issued','paid','rejected','review revenue',
   'SENT - services agreement & Stripe link','signed & paid','wait - client decision'];
+/* Folder-tab colours per tab: accent = title/tab, head = table header, ink = header text, line = row divider */
+const TAB_COLORS = {
+  mine:       { accent:'#4b5563', head:'#eef0f3', ink:'#374151', line:'#e5e7eb' },
+  setup:      { accent:'#b45f06', head:'#fff2cc', ink:'#7a4b00', line:'#fbeaa9' },
+  renewals:   { accent:'#8e7cc3', head:'#ece6f7', ink:'#4b3a86', line:'#ddd4f0' },
+  closure:    { accent:'#a61c00', head:'#f4cccc', ink:'#7f1600', line:'#f1c4c0' },
+  onboarding: { accent:'#3d85c6', head:'#cfe2f3', ink:'#1c4f80', line:'#c3d9ee' },
+  concerns:   { accent:'#13808a', head:'#d0e0e3', ink:'#0e5a61', line:'#c3dbde' },
+  opsupdates: { accent:'#38761d', head:'#d9ead3', ink:'#28561a', line:'#cde3c5' },
+  agenda:     { accent:'#1f5f6b', head:'#e3eef0', ink:'#1f5f6b', line:'#d5e3e6' },
+};
 const SECTIONS = [
   { id:'setup', name:'Company & Visa Setup', title:'Setup',
     dateLabel:'Date of Concern', clientLabel:'Client', companyLabel:'Company', typeLabel:'Setup Type',
@@ -361,7 +375,7 @@ const PERSON_LINE = /^([A-Z][\w.&'’ ]{0,40}?)\s+[-–]\s+(.+)$/;
 function updLines(u){
   const lines = String(u.text||'').split('\n');
   return lines.map((line, k)=>{
-    if(k===0 && u.by) return `<b>${esc(u.by)}</b> - ${esc(line)}`;
+    if(k===0 && u.by) return `<b>${esc(u.by)}</b> - ${esc(line.replace(/^\s*[-–•]\s*/,''))}`;
     const m = PERSON_LINE.exec(line.trim());
     if(m && m[1].trim().split(/\s+/).length<=4) return `<b>${esc(m[1].trim())}</b> - ${esc(m[2])}`;
     return esc(line);
@@ -503,13 +517,19 @@ async function retrySync(){
 }
 setInterval(renderSync, 30000);
 window.addEventListener('beforeunload', e=>{ if(Object.keys(inFlight).length || Object.keys(unsaved).length){ e.preventDefault(); e.returnValue=''; } });
+function applyTabColors(){
+  const c = TAB_COLORS[view] || TAB_COLORS.setup, r = document.documentElement.style;
+  r.setProperty('--accent', c.accent); r.setProperty('--head', c.head); r.setProperty('--headInk', c.ink); r.setProperty('--rowLine', c.line);
+}
+function tabStyle(id){ const c = TAB_COLORS[id] || TAB_COLORS.setup; return `--tc:${c.accent};--tt:${c.head};--ti:${c.ink}`; }
 function renderTabs(){
+  applyTabColors();
   const nav = document.getElementById('tabs');
   const mineN = settings.name ? items.filter(i=>!isDone(i) && i.assignedTo===settings.name).length : 0;
-  nav.innerHTML = `<button class="${view==='mine'?'active':''}" data-view="mine">👤 My items<span class="count">${mineN}</span></button>` + SECTIONS.map(s=>{
+  nav.innerHTML = `<button class="${view==='mine'?'active':''}" style="${tabStyle('mine')}" data-view="mine">👤 My items<span class="count">${mineN}</span></button>` + SECTIONS.map(s=>{
     const n = items.filter(i=>i.section===s.id && !isDone(i)).length;
-    return `<button class="${view===s.id?'active':''}" data-view="${s.id}">${esc(s.name)}<span class="count">${n}</span></button>`;
-  }).join('') + `<button class="agendaTab ${view==='agenda'?'active':''}" data-view="agenda">📋 Meeting Agenda</button>`;
+    return `<button class="${view===s.id?'active':''}" style="${tabStyle(s.id)}" data-view="${s.id}">${esc(s.name)}<span class="count">${n}</span></button>`;
+  }).join('') + `<button class="agendaTab ${view==='agenda'?'active':''}" style="${tabStyle('agenda')}" data-view="agenda">📋 Meeting Agenda</button>`;
   nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{ view=b.dataset.view; filters.status=''; LS.set('masTracker.view',view); render(); });
 }
 
@@ -698,7 +718,7 @@ function rowHtml(it, { hasType, hasFz, mixed }){
   const rule = nextRule(it);
   const nextExists = rule && items.some(x=>x.id===nextId(it));
   return `<tr class="row ${isDone(it)?'closed':''}" data-id="${esc(it.id)}">
-    <td class="date">${mixed?`<div class="secTag">${esc(sec.name)}</div>`:''}${fmtDate(it.dateOfConcern)}</td>
+    <td class="date">${mixed?`<div class="secTag" style="${tabStyle(sec.id)};color:var(--tc);background:var(--tt)">${esc(sec.name)}</div>`:''}${fmtDate(it.dateOfConcern)}</td>
     <td>${isNewUndated(it)?'<div class="newTag">NEW · set a follow-up date</div>':''}<div class="client">${esc(n.main)} </div><div class="rowBtns"><button class="mini" data-edit title="Open the full editor">⤢ Expand</button><button class="mini" data-dup title="New item with the same client and a blank checklist">⧉ Duplicate</button></div>${n.sub?`<div class="company">(${esc(n.sub)})</div>`:''}
       ${isFlagged(it)?`<div style="margin-top:4px"><span class="chip flag">🗣 ${esc(sec.discussLabel||'discuss')}</span></div>`:''}
       ${rule?(nextExists?`<div class="moved">✓ In ${esc(sectionById(rule.section).name)}</div>`:`<button class="btn small nextBtn" data-next>→ ${esc(rule.label)}</button>`):''}</td>
@@ -997,7 +1017,7 @@ function renderAgenda(){
   else if(agendaOpts.group==='section'){
     SECTIONS.forEach(s=>{
       const inSec=picked.filter(x=>x.it.section===s.id); if(!inSec.length) return;
-      body+=`<h2>${esc(s.name)} <span class="company" style="font-size:13px">(${inSec.length})</span></h2>`;
+      body+=`<h2 style="color:${TAB_COLORS[s.id].accent};border-bottom-color:${TAB_COLORS[s.id].head}">${esc(s.name)} <span class="company" style="font-size:13px">(${inSec.length})</span></h2>`;
       [...new Set(inSec.map(x=>x.it.assignedTo||'Unassigned'))].sort().forEach(p=>{ body+=groupBlock(inSec.filter(x=>(x.it.assignedTo||'Unassigned')===p),p,'h3'); });
     });
   } else {
