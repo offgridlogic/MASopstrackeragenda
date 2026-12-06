@@ -16,7 +16,12 @@ body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);
 button,input,select,textarea{font:inherit}
 header.top{background:#fff;border-bottom:1px solid var(--line);padding:14px 22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
 header.top h1{font-size:18px;margin:0;font-weight:700}
-header.top .sync{color:var(--muted);font-size:12px}
+header.top .sync{font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:14px}
+.sync .dot{width:9px;height:9px;border-radius:50%;background:currentColor;display:inline-block}
+.sync.ok{color:#1e7d32;background:#e8f5e9}.sync.busy{color:#8a6d00;background:#fff8e1}
+.sync.warn{color:#b45f06;background:#fff3e0}.sync.bad{color:#fff;background:#c0392b}
+.sync.demo{color:#6b7280;background:#f1f3f5}
+.sync .btn.small{padding:2px 8px;font-size:11.5px;color:var(--ink)}
 header.top .spacer{flex:1}
 .btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
 .btn:hover{background:#f3f4f6}
@@ -369,7 +374,7 @@ function seedDemo(){
 async function load(){
   try{
     const j = await api.list();
-    items = j.items || [];
+    items = (j.items || []).map(x=> unsaved[x.id] ? unsaved[x.id] : x);   // keep changes that haven't saved yet
     if(j.config && j.config.assignees && j.config.assignees.length) assignees = j.config.assignees;
     lastSync = new Date(); syncError = '';
   }catch(e){ syncError = e.message || String(e); }
@@ -381,15 +386,37 @@ function render(){
   renderSync(); renderTabs();
   if(view==='agenda') renderAgenda(); else if(view==='mine') renderMine(); else renderSection();
 }
+const unsaved = {};   // item id -> latest local copy that failed to save
+function minsAgo(d){ return Math.floor((Date.now()-d.getTime())/60000); }
 function renderSync(){
   const el = document.getElementById('sync');
-  const pending = Object.keys(inFlight).length;
-  el.textContent = demoMode() ? 'Demo mode (data saved in this browser only)'
-    : syncError ? '⚠ ' + syncError
-    : pending ? 'Saving…'
-    : lastSync ? 'Synced ' + lastSync.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : 'Loading…';
-  el.style.color = syncError ? 'var(--red)' : '';
+  const pending = Object.keys(inFlight).length, failed = Object.keys(unsaved).length;
+  let cls='ok', text='', retry=false;
+  if(demoMode()){ cls='demo'; text='Demo mode: saved in this browser only, not shared'; }
+  else if(failed){ cls='bad'; text=`${failed} change${failed>1?'s':''} NOT saved to the sheet`; retry=true; }
+  else if(syncError){ cls='bad'; text='Not connected: '+syncError; retry=true; }
+  else if(pending){ cls='busy'; text='Saving…'; }
+  else if(!lastSync){ cls='busy'; text='Connecting…'; }
+  else {
+    const m = minsAgo(lastSync);
+    if(m >= 3){ cls='warn'; text=`Last synced ${m} min ago`; retry=true; }
+    else { cls='ok'; text='Connected · synced '+(m<1?'just now':m+' min ago'); }
+  }
+  el.className='sync '+cls;
+  el.innerHTML = `<span class="dot"></span>${esc(text)}${retry?' <button class="btn small" id="retryBtn">Retry</button>':''}`;
+  const rb=document.getElementById('retryBtn'); if(rb) rb.onclick=retrySync;
 }
+async function retrySync(){
+  const ids = Object.keys(unsaved);
+  for(const id of ids){ const it=unsaved[id]; delete unsaved[id];
+    const cur = items.find(x=>x.id===id);
+    const r = await api.save(it, cur ? cur.updatedAt : '').catch(e=>({ok:false,error:e.message}));
+    if(!r.ok){ if(r.conflict){ alertBox('Not saved: someone else changed "'+(it.client||it.company)+'" at the same time. Please redo your change.'); } else unsaved[id]=it; }
+  }
+  await load();
+}
+setInterval(renderSync, 30000);
+window.addEventListener('beforeunload', e=>{ if(Object.keys(inFlight).length || Object.keys(unsaved).length){ e.preventDefault(); e.returnValue=''; } });
 function renderTabs(){
   const nav = document.getElementById('tabs');
   const mineN = settings.name ? items.filter(i=>!isDone(i) && i.assignedTo===settings.name).length : 0;
@@ -429,8 +456,10 @@ function patchItem(id, fn){
     const base = latest.updatedAt;
     const r = await api.save(toSend, base);
     if(r.ok){ const nu=(r.item||toSend).updatedAt; const i=items.findIndex(x=>x.id===id); if(i>=0) items[i] = Object.assign({}, items[i], { updatedAt: nu }); }
-    else { alertBox(r.error||'Save failed'); if(r.conflict) await load(); }
-  }).catch(e=>alertBox('Save failed: '+e.message)).finally(()=>{
+    else if(r.conflict){ alertBox('Not saved: someone else changed this item at the same time. It has been reloaded, so please redo your change.', false, 12000); await load(); }
+    else { unsaved[id] = JSON.parse(JSON.stringify(items.find(x=>x.id===id)||toSend)); alertBox('Not saved: '+(r.error||'unknown error')+'. Click Retry at the top.', false, 12000); }
+    if(r.ok) delete unsaved[id];
+  }).catch(e=>{ unsaved[id] = JSON.parse(JSON.stringify(items.find(x=>x.id===id)||it)); alertBox('Not saved (no connection). Click Retry at the top.', false, 12000); }).finally(()=>{
     if(--inFlight[id] <= 0) delete inFlight[id];
     renderSync();
   });
@@ -708,9 +737,9 @@ function openEditor(item, sectionId){
 function closeModal(){ document.getElementById('modalRoot').innerHTML=''; modalOpen=false; }
 function confirmInline(btn,msg){ if(btn.dataset.armed){ return true; } btn.dataset.armed='1'; const old=btn.textContent; btn.textContent=msg||'Click again to confirm'; setTimeout(()=>{ delete btn.dataset.armed; btn.textContent=old; },3000); return false; }
 function flash(btn,msg){ const old=btn.textContent; btn.textContent=msg; setTimeout(()=>btn.textContent=old,1800); }
-function alertBox(msg, ok){
+function alertBox(msg, ok, ms){
   const div=document.createElement('div'); div.className='banner'+(ok?'':' err'); div.style.cssText='position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:40;max-width:600px';
-  div.textContent=msg; document.body.appendChild(div); setTimeout(()=>div.remove(),6000);
+  div.textContent=msg; document.body.appendChild(div); setTimeout(()=>div.remove(),ms||6000);
 }
 
 /* ---------- settings ---------- */
