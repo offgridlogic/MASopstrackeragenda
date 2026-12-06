@@ -25,7 +25,7 @@ header.top .spacer{flex:1}
 .btn.danger{color:var(--red)}
 .btn.small{padding:4px 9px;font-size:12px}
 nav.tabs{display:flex;gap:4px;padding:10px 22px 0;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--line)}
-nav.tabs button{border:0;background:none;padding:10px 14px;cursor:pointer;border-bottom:3px solid transparent;color:var(--muted);font-weight:500}
+nav.tabs button{border:0;background:none;padding:10px 10px;font-size:13.5px;cursor:pointer;border-bottom:3px solid transparent;color:var(--muted);font-weight:500}
 nav.tabs button.active{color:var(--ink);border-bottom-color:var(--accent)}
 nav.tabs .count{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:#eef0f3;font-size:12px;text-align:center}
 nav.tabs .agendaTab{margin-left:auto;color:var(--teal)}
@@ -123,6 +123,44 @@ tr.closed td{opacity:.55}
 .reason.stuck{background:#fff4d6;color:#7a5200}
 .reason.flag{background:#e8f0fe;color:#1a56c4}
 .notesLine{margin-top:6px;border-bottom:1px solid #d1d5db;height:20px;display:none}
+/* inline editing */
+table.grid tr.row{cursor:default}
+.inl{font:inherit;font-size:13px;border:1px solid transparent;background:transparent;border-radius:8px;padding:3px 6px;color:var(--ink);max-width:100%}
+.inl:hover{border-color:var(--line);background:#fff}
+.inl:focus{border-color:var(--accent);background:#fff;outline:none}
+select.inl{cursor:pointer;font-weight:600}
+select.inl.who{background:#fce8b2;color:#7a5200;border-radius:12px}
+select.inl.st{border-radius:12px;background:#eef0f3;max-width:170px;white-space:normal}
+select.inl.st.st-amber{background:#fce8b2;color:#7a5200}select.inl.st.st-blue{background:#cfe2f3;color:#0b4f8a}
+select.inl.st.st-green{background:#d9ead3;color:#1e5d1e}select.inl.st.st-red{background:#f4cccc;color:#8a1c1c}
+select.inl.st.st-purple{background:#e6d6f2;color:#5b2a86}
+input.inl.date{font-weight:600;width:140px;padding-left:2px}
+input.inl.date.overdue{color:var(--red)}input.inl.date.due{color:#b06d00}
+.dueLbl{font-size:11px;text-transform:uppercase;font-weight:700;padding-left:4px}.dueLbl.overdue{color:var(--red)}.dueLbl.due{color:#b06d00}
+.plus{display:flex;gap:4px;margin-top:4px}
+.plus button{border:1px solid var(--line);background:#fff;border-radius:6px;font-size:11px;padding:2px 6px;cursor:pointer;color:var(--muted)}
+.plus button:hover{color:var(--ink);border-color:#cbd0d6}
+.proc{display:flex;flex-direction:column;gap:1px}
+.pstep{display:flex;gap:6px;align-items:flex-start;font-size:13px;cursor:pointer;padding:1px 0}
+.pstep input{margin-top:3px}
+.pstep.done span{text-decoration:line-through;color:var(--muted)}
+.nextRow{display:flex;align-items:center;gap:2px;margin-top:6px}
+.nextRow .txt{flex:1;font-weight:600;min-width:120px}
+textarea.newupd{width:100%;resize:vertical;margin-top:4px;border:1px dashed var(--line);min-height:30px}
+.edit{border:0;background:none;cursor:pointer;color:var(--muted);font-size:14px;padding:0 4px}
+.edit:hover{color:var(--accent)}
+.nextBtn{margin-top:6px;border-color:var(--teal);color:var(--teal)}
+.moved{margin-top:6px;font-size:12px;color:var(--green)}
+.secTag{font-size:11px;font-weight:700;color:var(--teal);text-transform:uppercase;letter-spacing:.03em;margin-bottom:3px}
+.grpHead{margin:18px 0 8px;font-size:16px}
+.aCtl{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:8px;padding:8px;background:#fafafa;border-radius:8px}
+.aCtl .nextRow{margin-top:0;flex:1;min-width:240px}
+.aCtl .fInline{display:flex;align-items:center;gap:6px}.aCtl .fInline .plus{margin-top:0}.aCtl .dueLbl{display:none}
+.aCtl textarea.newupd{flex-basis:100%;margin-top:0}
+.discBox{display:inline-flex;align-items:center;gap:3px;font-size:12px;color:var(--green);cursor:pointer;border:1px solid var(--line);border-radius:6px;padding:1px 6px;background:#fff}
+.aItem.discussed{opacity:.5}
+.aItem.discussed .aCtl{display:none}
+.printonly{display:none}
 body.present{font-size:17px}
 body.present header.top,body.present nav.tabs,body.present .agendaControls{display:none}
 body.present .agenda{border:0;padding:10px 40px}
@@ -134,6 +172,9 @@ body.present .exitPresent{display:inline-block}
   main{padding:0}
   .agenda{border:0;padding:0}
   .notesLine{display:block}
+  .noprint{display:none!important}
+  .printonly{display:inline}
+  .aItem.discussed{opacity:1}
   .aItem{border-left-width:2px}
 }
 @media (max-width:800px){.form{grid-template-columns:1fr 1fr}.span4{grid-column:span 2}}
@@ -158,6 +199,7 @@ body.present .exitPresent{display:inline-block}
    - stuck:    statuses that count as "Stuck" on the agenda
    - done:     statuses that count as finished (hidden, left off the agenda)
    - discuss:  statuses that put an item on the agenda automatically
+   - next:     shows a one-click button to create the item in another tab
    Team members are edited in the Google Sheet's Config tab.
    ===================================================================== */
 const SETUP_STATUSES = ['pending payment','pending documents','pending KYC approval','follow up','submit application',
@@ -169,7 +211,8 @@ const SECTIONS = [
     types:['company & visa','accounting & tax','new visa','new company only','leads'],
     statuses:SETUP_STATUSES,
     stuck:['pending payment','pending documents','pending KYC approval','wait - client decision'],
-    done:['signed & paid'], discuss:[] },
+    done:['signed & paid'], discuss:[],
+    next:{ section:'onboarding', when:['signed & paid'], label:'Start Onboarding' } },
   { id:'renewals', name:'Renewals & Amendments', title:'Renewal & Amendments',
     dateLabel:'Date of Concern', clientLabel:'Client', companyLabel:'Company', typeLabel:'Type',
     types:['Amendment - Salary','Amendment - Company','Amendment - Visa','Renewal - Company','Renewal - Visa','New Work Permit','Return Permit'],
@@ -336,18 +379,21 @@ async function load(){
 /* ---------- rendering ---------- */
 function render(){
   renderSync(); renderTabs();
-  if(view==='agenda') renderAgenda(); else renderSection();
+  if(view==='agenda') renderAgenda(); else if(view==='mine') renderMine(); else renderSection();
 }
 function renderSync(){
   const el = document.getElementById('sync');
+  const pending = Object.keys(inFlight).length;
   el.textContent = demoMode() ? 'Demo mode (data saved in this browser only)'
     : syncError ? '⚠ ' + syncError
+    : pending ? 'Saving…'
     : lastSync ? 'Synced ' + lastSync.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : 'Loading…';
   el.style.color = syncError ? 'var(--red)' : '';
 }
 function renderTabs(){
   const nav = document.getElementById('tabs');
-  nav.innerHTML = SECTIONS.map(s=>{
+  const mineN = settings.name ? items.filter(i=>!isDone(i) && i.assignedTo===settings.name).length : 0;
+  nav.innerHTML = `<button class="${view==='mine'?'active':''}" data-view="mine">👤 My items<span class="count">${mineN}</span></button>` + SECTIONS.map(s=>{
     const n = items.filter(i=>i.section===s.id && !isDone(i)).length;
     return `<button class="${view===s.id?'active':''}" data-view="${s.id}">${esc(s.name)}<span class="count">${n}</span></button>`;
   }).join('') + `<button class="agendaTab ${view==='agenda'?'active':''}" data-view="agenda">📋 Meeting Agenda</button>`;
@@ -358,6 +404,81 @@ function statusChip(s){ return s? `<span class="chip st ${statusClass(s)}">${esc
 function typeChip(t, sec){ if(!t) return ''; const i = Math.max(0,(sectionById(sec).types||[]).indexOf(t)); return `<span class="chip type t${i%4}">${esc(t)}</span>`; }
 function whoChip(w){ return w? `<span class="chip who">${esc(w)}</span>` : ''; }
 
+/* ---------- inline saving ---------- */
+const queue = {};     // per-item promise chain, so quick edits save in order
+const inFlight = {};  // item ids currently saving
+let pendingRender = false;
+function typingInMain(){
+  const a = document.activeElement;
+  return a && document.getElementById('main').contains(a) && (a.tagName==='TEXTAREA' || (a.tagName==='INPUT' && a.type==='text'));
+}
+function softRender(){ if(modalOpen) return; if(typingInMain()){ pendingRender = true; return; } pendingRender=false; render(); }
+document.addEventListener('focusout', ()=>setTimeout(()=>{ if(pendingRender && !typingInMain()) softRender(); }, 50));
+
+function patchItem(id, fn){
+  const cur = items.find(x=>x.id===id); if(!cur) return Promise.resolve();
+  const it = JSON.parse(JSON.stringify(cur));
+  fn(it);
+  it.updatedBy = settings.name||'';
+  items[items.indexOf(cur)] = it;           // show the change straight away
+  inFlight[id] = (inFlight[id]||0) + 1;
+  renderSync();
+  const run = (queue[id]||Promise.resolve()).then(async()=>{
+    const latest = items.find(x=>x.id===id) || it;
+    const toSend = JSON.parse(JSON.stringify(latest));
+    const base = latest.updatedAt;
+    const r = await api.save(toSend, base);
+    if(r.ok){ const nu=(r.item||toSend).updatedAt; const i=items.findIndex(x=>x.id===id); if(i>=0) items[i] = Object.assign({}, items[i], { updatedAt: nu }); }
+    else { alertBox(r.error||'Save failed'); if(r.conflict) await load(); }
+  }).catch(e=>alertBox('Save failed: '+e.message)).finally(()=>{
+    if(--inFlight[id] <= 0) delete inFlight[id];
+    renderSync();
+  });
+  queue[id] = run;
+  softRender();
+  return run;
+}
+function addDays(s, n){ const d = parseYmd(s) || new Date(); const base = (parseYmd(s) && s >= todayStr()) ? d : new Date(); base.setDate(base.getDate()+n); return ymd(base); }
+
+/* Bind every inline control inside a container (table rows or agenda items). */
+function bindInline(root){
+  const idOf = el => el.closest('[data-id]').dataset.id;
+  root.querySelectorAll('[data-f]').forEach(el=>{
+    const f = el.dataset.f;
+    if(el.tagName==='SELECT' || el.type==='date'){
+      el.onchange = ()=>patchItem(idOf(el), it=>{ it[f] = el.value; });
+    } else if(f==='nextAction'){
+      const commit = ()=>{ const id=idOf(el); const cur=items.find(x=>x.id===id); if(cur && (cur.nextAction||'')!==el.value.trim()) patchItem(id, it=>{ it.nextAction = el.value.trim(); }); };
+      el.onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); el.blur(); } };
+      el.onblur = commit;
+    }
+  });
+  root.querySelectorAll('[data-step]').forEach(cb=>cb.onchange=()=>patchItem(idOf(cb), it=>{ it.process[+cb.dataset.step].done = cb.checked; }));
+  root.querySelectorAll('[data-plus]').forEach(b=>b.onclick=()=>patchItem(idOf(b), it=>{ it.followUpDate = addDays(it.followUpDate, +b.dataset.plus); }));
+  root.querySelectorAll('[data-newupd]').forEach(inp=>inp.onkeydown=e=>{
+    if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); const v=inp.value.trim(); if(!v) return; const id=idOf(inp); inp.value=''; inp.blur();
+      patchItem(id, it=>{ it.updates = (it.updates||[]).concat([{date:todayStr(), by:settings.name||'', text:v}]); }); }
+  });
+  root.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEditor(items.find(i=>i.id===idOf(b))));
+  root.querySelectorAll('[data-next]').forEach(b=>b.onclick=()=>createNext(items.find(i=>i.id===idOf(b))));
+}
+
+/* ---------- move to next tab ---------- */
+function nextRule(it){ const r = sectionById(it.section).next; return r && r.when.includes(it.status) ? r : null; }
+function nextId(it){ const r = sectionById(it.section).next; return r ? it.id+'-to-'+r.section : ''; }
+async function createNext(src){
+  const r = nextRule(src); if(!r) return;
+  const tgt = sectionById(r.section);
+  const it = { id:nextId(src), section:tgt.id, dateOfConcern:todayStr(), client:src.client, company:src.company, type:'',
+    assignedTo:'', status:tgt.statuses[0], followUpDate:'', nextAction:'', topic:'', details:'', currentStatus:'', freezone:src.freezone||'',
+    process:(templateFor(tgt.id,'')||[]).map(t=>({text:t,done:false})),
+    updates:[{date:todayStr(), by:settings.name||'', text:`Created from ${sectionById(src.section).name} (${src.status})`}],
+    discuss:false, closed:false, createdAt:new Date().toISOString(), updatedBy:settings.name||'' };
+  const res = await api.save(it, '');
+  if(res.ok){ items.push(res.item||it); alertBox(`✓ Added to ${tgt.name}. Assign someone there.`, true); render(); } else alertBox(res.error||'Could not create');
+}
+
+/* ---------- table ---------- */
 function renderSection(){
   const sec = sectionById(view);
   const main = document.getElementById('main');
@@ -366,8 +487,7 @@ function renderSection(){
   if(filters.who) list = list.filter(i=>i.assignedTo===filters.who);
   if(filters.status) list = list.filter(i=>i.status===filters.status);
   if(filters.q){ const q=filters.q.toLowerCase(); list = list.filter(i=>[i.client,i.company,i.topic,i.nextAction,i.currentStatus].join(' ').toLowerCase().includes(q)); }
-  list.sort((a,b)=> (isDone(a)-isDone(b)) || ((a.followUpDate||'9999') < (b.followUpDate||'9999') ? -1 : (a.followUpDate||'9999') > (b.followUpDate||'9999') ? 1 : 0));
-  const hasType = !!sec.types, hasFz = !!sec.freezones;
+  list.sort(byFollowUp);
   const statuses = [...new Set([...sec.statuses, ...items.filter(i=>i.section===sec.id).map(i=>i.status).filter(Boolean)])];
 
   main.innerHTML = `
@@ -385,17 +505,25 @@ function renderSection(){
       <label class="toggle"><input type="checkbox" id="fsteps" ${filters.showDoneSteps?'checked':''}> Show ticked steps</label>
       <span class="company" style="margin-left:auto">${list.length} shown</span>
     </div>
-    ${list.length ? `<table class="grid"><thead><tr>
-      <th>${esc(sec.dateLabel)}</th><th>${esc(sec.companyFirst?'Company':sec.clientLabel+(sec.companyLabel?' (company)':''))}</th>${hasType?`<th>${esc(sec.typeLabel)}</th>`:''}${hasFz?'<th>Freezone</th>':''}
-      <th>Assigned to</th><th>Status</th><th style="width:30%">${esc(sec.processLabel||'Process')}</th><th>Follow-up</th><th style="width:24%">${esc(sec.updatesLabel||'Status updates')}</th></tr></thead><tbody>
-      ${list.map(it=>rowHtml(it,hasType,hasFz)).join('')}</tbody></table>`
-      : `<div class="empty">Nothing here. Click <b>+ New item</b> to add one.</div>`}
+    ${tableHtml(list, { sec })}
   `;
   document.getElementById('addBtn').onclick = ()=>openEditor(null, sec.id);
   const f = (id,key,ev='input',val=e=>e.target.value)=>{ document.getElementById(id).addEventListener(ev,e=>{ filters[key]=val(e); renderSection(); if(id==='fq'){ const x=document.getElementById('fq'); x.focus(); x.setSelectionRange(x.value.length,x.value.length);} }); };
   f('fq','q'); f('fwho','who','change'); f('fst','status','change'); f('fclosed','showClosed','change',e=>e.target.checked); f('fsteps','showDoneSteps','change',e=>e.target.checked);
-  main.querySelectorAll('tr.row').forEach(tr=>tr.onclick=()=>openEditor(items.find(i=>i.id===tr.dataset.id)));
+  bindInline(main);
   bindBanner();
+}
+function byFollowUp(a,b){ return (isDone(a)-isDone(b)) || ((a.followUpDate||'9999') < (b.followUpDate||'9999') ? -1 : (a.followUpDate||'9999') > (b.followUpDate||'9999') ? 1 : 0); }
+
+function tableHtml(list, { sec, mixed }){
+  if(!list.length) return `<div class="empty">Nothing here.${sec?' Click <b>+ New item</b> to add one.':''}</div>`;
+  const hasType = mixed || !!(sec && sec.types), hasFz = !mixed && !!(sec && sec.freezones);
+  const dLabel = mixed ? 'Tab' : sec.dateLabel;
+  const nLabel = mixed ? 'Client (company)' : (sec.companyFirst?'Company':sec.clientLabel+(sec.companyLabel?' (company)':''));
+  return `<table class="grid"><thead><tr>
+      <th>${esc(dLabel)}</th><th>${esc(nLabel)}</th>${hasType?`<th>${mixed?'Type':esc(sec.typeLabel)}</th>`:''}${hasFz?'<th>Freezone</th>':''}
+      <th>Assigned to</th><th>Status</th><th style="width:28%">${esc(mixed?'Process':(sec.processLabel||'Process'))}</th><th>Follow-up</th><th style="width:26%">${esc(mixed?'Status updates':(sec.updatesLabel||'Status updates'))}</th></tr></thead><tbody>
+      ${list.map(it=>rowHtml(it,{hasType,hasFz,mixed})).join('')}</tbody></table>`;
 }
 
 function processHtml(it, showDone){
@@ -404,33 +532,68 @@ function processHtml(it, showDone){
   if(it.topic) h += `<div class="topic">ℹ️ ${esc(it.topic)}</div>`;
   if(it.details) h += `<div class="details">${esc(it.details)}</div>`;
   if(steps.length){
-    const shown = showDone ? steps : steps.filter(p=>!p.done);
-    h += `<div class="progress">${done}/${steps.length} done${!showDone&&done?' · ticked steps hidden':''}</div>`;
-    if(shown.length) h += `<ul class="proc">${shown.map(p=>`<li class="${p.done?'done':''}">${esc(p.text)}</li>`).join('')}</ul>`;
+    h += `<div class="progress">${done}/${steps.length} done${!showDone&&done?' · ticked steps hidden':''}</div><div class="proc">`;
+    steps.forEach((p,i)=>{ if(p.done && !showDone) return;
+      h += `<label class="pstep ${p.done?'done':''}"><input type="checkbox" data-step="${i}" ${p.done?'checked':''}><span>${esc(p.text)}</span></label>`; });
+    h += '</div>';
   }
   if(it.currentStatus) h += `<div class="cur"><b>📈 Current status</b><div>${esc(it.currentStatus)}</div></div>`;
   return h;
 }
-
-function rowHtml(it, hasType, hasFz){
+function selectHtml(field, options, cur, cls){
+  const opts = ['',...options].concat(cur && !options.includes(cur) ? [cur] : []);
+  return `<select class="inl ${cls||''}" data-f="${field}">${opts.map(v=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(v||'—')}</option>`).join('')}</select>`;
+}
+function followHtml(it){
   const ds = dueState(it);
+  return `<input type="date" class="inl date ${ds}" data-f="followUpDate" value="${esc(it.followUpDate)}">
+    ${ds?`<div class="dueLbl ${ds}">${ds==='overdue'?'Overdue':'Due today'}</div>`:''}
+    <div class="plus"><button data-plus="1" title="Push follow-up 1 day">+1d</button><button data-plus="3" title="Push 3 days">+3d</button><button data-plus="7" title="Push 1 week">+1w</button></div>`;
+}
+function rowHtml(it, { hasType, hasFz, mixed }){
+  const sec = sectionById(it.section);
   const lastUpd = (it.updates||[]).slice(-2);
   const n = displayName(it);
+  const rule = nextRule(it);
+  const nextExists = rule && items.some(x=>x.id===nextId(it));
   return `<tr class="row ${isDone(it)?'closed':''}" data-id="${esc(it.id)}">
-    <td class="date">${fmtDate(it.dateOfConcern)}</td>
-    <td><div class="client">${esc(n.main)}</div>${n.sub?`<div class="company">(${esc(n.sub)})</div>`:''}${isFlagged(it)?`<div style="margin-top:4px"><span class="chip flag">🗣 ${esc(sectionById(it.section).discussLabel||'discuss')}</span></div>`:''}</td>
+    <td class="date">${mixed?`<div class="secTag">${esc(sec.name)}</div>`:''}${fmtDate(it.dateOfConcern)}</td>
+    <td><div class="client">${esc(n.main)} <button class="edit" data-edit title="Open full editor">✎</button></div>${n.sub?`<div class="company">(${esc(n.sub)})</div>`:''}
+      ${isFlagged(it)?`<div style="margin-top:4px"><span class="chip flag">🗣 ${esc(sec.discussLabel||'discuss')}</span></div>`:''}
+      ${rule?(nextExists?`<div class="moved">✓ In ${esc(sectionById(rule.section).name)}</div>`:`<button class="btn small nextBtn" data-next>→ ${esc(rule.label)}</button>`):''}</td>
     ${hasType?`<td>${typeChip(it.type,it.section)}</td>`:''}
     ${hasFz?`<td>${esc(it.freezone)}</td>`:''}
-    <td>${whoChip(it.assignedTo)}</td>
-    <td>${statusChip(it.status)}${it.closed?' <span class="chip st st-green">closed</span>':''}</td>
+    <td>${selectHtml('assignedTo', assignees, it.assignedTo, 'who')}</td>
+    <td>${selectHtml('status', sec.statuses, it.status, 'st '+statusClass(it.status))}${it.closed?'<div class="company" style="font-size:12px">archived</div>':''}</td>
     <td class="pcell">${processHtml(it, filters.showDoneSteps)}</td>
-    <td class="date ${ds}">${fmtDate(it.followUpDate)}${ds?`<div style="font-size:11px;text-transform:uppercase">${ds==='overdue'?'Overdue':'Due today'}</div>`:''}</td>
+    <td class="fcell">${followHtml(it)}</td>
     <td class="upd">${(it.updates||[]).length>2?`<div class="d">+${it.updates.length-2} earlier</div>`:''}${lastUpd.map(u=>`<div class="u">${u.date?`<span class="d">🗓️ ${fmtShort(u.date)}</span> `:''}${u.by?`<b>${esc(u.by)}</b> – `:''}${esc(u.text)}</div>`).join('')}
-      ${it.nextAction?`<div class="next">${esc(it.nextAction)}</div>`:''}</td>
+      <div class="nextRow"><span>📌</span><input type="text" class="inl txt" data-f="nextAction" value="${esc(it.nextAction)}" placeholder="Next action (who / what)"></div>
+      <textarea class="inl newupd" data-newupd rows="1" placeholder="+ Add update (Enter)"></textarea></td>
   </tr>`;
 }
 
+/* ---------- my items ---------- */
+function renderMine(){
+  const main = document.getElementById('main');
+  if(!settings.name){ main.innerHTML = `${banner()}<div class="empty">Add your name in <a href="#" data-open-settings>Settings</a> to see your items.</div>`; bindBanner(); return; }
+  const mine = items.filter(i=>!isDone(i) && i.assignedTo===settings.name).sort(byFollowUp);
+  const t = todayStr(), week = addDays(t, 7);
+  const groups = [
+    ['🔴 Overdue', mine.filter(i=>i.followUpDate && i.followUpDate < t)],
+    ['🟠 Today', mine.filter(i=>i.followUpDate === t)],
+    ['🟡 Next 7 days', mine.filter(i=>i.followUpDate > t && i.followUpDate <= week)],
+    ['⚪ Later', mine.filter(i=>i.followUpDate > week)],
+    ['➖ No follow-up date', mine.filter(i=>!i.followUpDate)],
+  ];
+  main.innerHTML = `${banner()}
+    <div class="sectionHead"><h2>My items</h2><span class="secNote">Everything open that's assigned to <b>${esc(settings.name)}</b>, across all tabs (${mine.length}).</span></div>
+    ${groups.filter(g=>g[1].length).map(([h,l])=>`<h3 class="grpHead">${h} <span class="company">(${l.length})</span></h3>${tableHtml(l,{mixed:true})}`).join('') || '<div class="empty">Nothing assigned to you. 🎉</div>'}`;
+  bindInline(main); bindBanner();
+}
+
 function banner(){
+
   if(demoMode()) return `<div class="banner">You're in <b>demo mode</b>: entries are saved in this browser only. Open <a href="#" data-open-settings>Settings</a> to connect the shared Google Sheet or import your current tracker.</div>`;
   if(syncError) return `<div class="banner err">Couldn't reach the shared sheet: ${esc(syncError)}. Check <a href="#" data-open-settings>Settings</a>.</div>`;
   if(!settings.name) return `<div class="banner">Add your name in <a href="#" data-open-settings>Settings</a> so your updates are signed.</div>`;
@@ -604,11 +767,13 @@ function agendaReasons(it, ref){
   return r;
 }
 function firstLines(s, n){ const l=String(s||'').split('\n').filter(x=>x.trim()); return l.slice(0,n).join(' · ') + (l.length>n?' …':''); }
+const discussedKey = d => 'masTracker.discussed.'+d;
 function renderAgenda(){
   const main=document.getElementById('main');
   const ref=agendaOpts.date||todayStr();
+  const discussed = new Set(LS.get(discussedKey(ref), []));
   const open=items.filter(i=>!isDone(i) && agendaOpts.sections.includes(i.section));
-  const picked=open.map(it=>({it, reasons:agendaReasons(it,ref)})).filter(x=>agendaOpts.allOpen || x.reasons.length);
+  const picked=open.map(it=>({it, reasons:agendaReasons(it,ref)})).filter(x=>agendaOpts.allOpen || x.reasons.length || discussed.has(x.it.id));
   const order = { overdue:0, due:1, flag:2, stuck:3 };
   const rank = x => Math.min(...x.reasons.map(r=>order[r]), 9);
   const sortFn=(a,b)=> rank(a)-rank(b) || ((a.it.followUpDate||'9999')<(b.it.followUpDate||'9999')?-1:1);
@@ -619,16 +784,26 @@ function renderAgenda(){
     const nextStep=steps.find(p=>!p.done);
     const last=(it.updates||[]).slice(-1)[0];
     const n=displayName(it);
-    return `<div class="aItem ${reasons.includes('overdue')?'r-overdue':reasons.includes('stuck')?'r-stuck':''}" data-id="${esc(it.id)}">
-      <div class="line1"><b>${esc(n.main)}</b>${n.sub?`<span class="company">(${esc(n.sub)})</span>`:''}
+    const isD = discussed.has(it.id);
+    return `<div class="aItem ${reasons.includes('overdue')?'r-overdue':reasons.includes('stuck')?'r-stuck':''} ${isD?'discussed':''}" data-id="${esc(it.id)}">
+      <div class="line1">
+        <label class="discBox noprint" title="Mark as discussed"><input type="checkbox" data-disc ${isD?'checked':''}> Discussed</label>
+        <b>${esc(n.main)}</b>${n.sub?`<span class="company">(${esc(n.sub)})</span>`:''}
+        <button class="edit noprint" data-edit title="Open full editor">✎</button>
         ${reasons.map(r=>`<span class="reason ${r}">${label[r]}${r==='overdue'||r==='due'?' '+fmtShort(it.followUpDate):''}</span>`).join('')}
         ${statusChip(it.status)} ${it.type?`<span class="company">· ${esc(it.type)}</span>`:''}</div>
       <div class="line2">
         ${it.topic?`ℹ️ ${esc(it.topic)}<br>`:''}
-        ${it.nextAction?`📌 <b>${esc(it.nextAction)}</b>${it.followUpDate&&!reasons.includes('overdue')&&!reasons.includes('due')?` (follow up ${fmtShort(it.followUpDate)})`:''}<br>`:''}
+        ${it.nextAction?`<span class="printonly">📌 <b>${esc(it.nextAction)}</b>${it.assignedTo?' · '+esc(it.assignedTo):''}${it.followUpDate?` · follow up ${fmtShort(it.followUpDate)}`:''}<br></span>`:''}
         ${it.currentStatus?`📈 ${esc(firstLines(it.currentStatus,2))}<br>`:''}
         ${steps.length?`Process ${done}/${steps.length}${nextStep?` · next: ${esc(nextStep.text)}`:''}<br>`:''}
         ${last?`<span class="company">Last update${last.date?' '+fmtShort(last.date):''}${last.by?', '+esc(last.by):''}: ${esc(firstLines(last.text,2))}</span>`:''}
+      </div>
+      <div class="aCtl noprint">
+        <span class="nextRow"><span>📌</span><input type="text" class="inl txt" data-f="nextAction" value="${esc(it.nextAction)}" placeholder="Next action (who / what)"></span>
+        ${selectHtml('assignedTo', assignees, it.assignedTo, 'who')}
+        <span class="fInline">${followHtml(it)}</span>
+        <textarea class="inl newupd" data-newupd rows="1" placeholder="✏️ Meeting note (Enter saves it as an update)"></textarea>
       </div>
       <div class="notesLine"></div>
     </div>`;
@@ -651,6 +826,7 @@ function renderAgenda(){
     });
   }
   const cnt=k=>picked.filter(x=>x.reasons.includes(k)).length;
+  const discN = picked.filter(x=>discussed.has(x.it.id)).length;
 
   main.innerHTML=`${banner()}
     <div class="agendaControls">
@@ -675,7 +851,7 @@ function renderAgenda(){
       <div class="summary">
         <div><b>${cnt('overdue')}</b>Overdue</div><div><b>${cnt('due')}</b>Due on the day</div>
         <div><b>${cnt('stuck')}</b>Stuck</div><div><b>${cnt('flag')}</b>Flagged</div>
-        <div><b>${open.length}</b>Open in total</div>
+        <div class="noprint"><b>${discN} / ${picked.length}</b>Discussed</div>
       </div>
       ${body}
     </div>`;
@@ -687,7 +863,14 @@ function renderAgenda(){
   $('a_group').onchange=e=>{ agendaOpts.group=e.target.value; save(); };
   $('printBtn').onclick=()=>window.print();
   $('presentBtn').onclick=()=>document.body.classList.add('present');
-  main.querySelectorAll('.aItem').forEach(d=>d.onclick=()=>openEditor(items.find(i=>i.id===d.dataset.id)));
+  main.querySelectorAll('[data-disc]').forEach(cb=>cb.onchange=()=>{
+    const id=cb.closest('[data-id]').dataset.id; const set=new Set(LS.get(discussedKey(ref), []));
+    if(cb.checked){ set.add(id); const it=items.find(x=>x.id===id);
+      LS.set(discussedKey(ref), [...set]);
+      if(it && it.discuss) patchItem(id, x=>{ x.discuss=false; }); else renderAgenda();   // discussed: clear the manual flag
+    } else { set.delete(id); LS.set(discussedKey(ref), [...set]); renderAgenda(); }
+  });
+  bindInline(main);
   bindBanner();
 }
 
@@ -696,8 +879,8 @@ document.getElementById('settingsBtn').onclick=openSettings;
 document.getElementById('refreshBtn').onclick=load;
 document.getElementById('exitPresent').onclick=()=>document.body.classList.remove('present');
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(modalOpen) closeModal(); else document.body.classList.remove('present'); } });
-setInterval(()=>{ if(!modalOpen && !demoMode() && document.visibilityState==='visible') load(); }, 60000);
-if(!SECTIONS.some(s=>s.id===view) && view!=='agenda') view='setup';
+setInterval(()=>{ if(!modalOpen && !demoMode() && document.visibilityState==='visible' && !typingInMain() && !Object.keys(inFlight).length) load(); }, 60000);
+if(!SECTIONS.some(s=>s.id===view) && view!=='agenda' && view!=='mine') view='setup';
 load();
 </script>
 </body>
