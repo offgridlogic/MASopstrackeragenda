@@ -112,6 +112,20 @@ tr.closed td{opacity:.55}
 .pbar.full .pbarFill{background:#2e7d32}.pbar.full{color:#2e7d32}
 .aProg{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.aProg .pbar{margin:2px 0;width:260px}
 .newTag{display:inline-block;font-size:10.5px;font-weight:700;color:#0b4f8a;background:#e3eefb;border-radius:5px;padding:1px 6px;margin-bottom:4px;letter-spacing:.02em}
+.tick{position:relative;display:inline-flex;flex:none;cursor:pointer;margin-top:1px}
+.tick input{position:absolute;opacity:0;width:0;height:0}
+.tick span{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;border:1.5px solid #9aa3ad;
+  font-size:10.5px;font-weight:700;color:#4b5563;background:#fff;line-height:1}
+.tick.number span{border-color:var(--accent);color:var(--accent)}
+.tick.on span{background:#2e7d32;border-color:#2e7d32;color:#fff}
+.tick:hover span{box-shadow:0 0 0 3px rgba(0,0,0,.06)}
+.checkRow .tick{margin-top:5px}
+.styleRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+.styleRow .spacer{flex:1}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:4px 10px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--muted)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--accent);color:#fff}
 .rowBtns{display:flex;gap:4px;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);flex-wrap:wrap}
 .mini{border:1px solid var(--line);background:#fff;border-radius:6px;font-size:11px;padding:1px 7px;cursor:pointer;color:var(--muted)}
 .mini:hover{color:var(--accent);border-color:var(--accent)}
@@ -384,6 +398,13 @@ function updLines(u){
     if(m && m[1].trim().split(/\s+/).length<=4) return `<b>${esc(m[1].trim())}</b> - ${esc(m[2])}`;
     return esc(line);
   }).join('<br>');
+}
+/* Checklist look per item: 'box' (square tick boxes), 'circle' (round tick boxes) or 'number' (numbered circles).
+   Stored on each step as p.style, so it saves inside the checklist itself. */
+const listStyleOf = it => (((it.process||[])[0]||{}).style === 'number') ? 'number' : 'circle';   // circles by default, no squares
+function tickHtml(style, i, done, attr){
+  const face = style==='number' ? (done ? '✓' : String(i+1)) : (done ? '✓' : '');
+  return `<label class="tick ${style} ${done?'on':''}" title="${done?'Untick':'Tick'}"><input type="checkbox" ${attr}="${i}" ${done?'checked':''}><span>${face}</span></label>`;
 }
 function stepLabel(p){ const v=(p.fields||[]).map(f=>f.value).filter(Boolean); return p.text + (v.length ? ': '+v.join(' · ') : ''); }
 function fieldHtml(f, i, j){
@@ -698,7 +719,7 @@ function processHtml(it, showDone){
     if(!showDone&&done) h += `<div class="progress">${done} ticked step${done>1?'s':''} hidden</div>`;
     h += `<div class="proc">`;
     steps.forEach((p,i)=>{ if(p.done && !showDone) return;
-      h += `<div class="pstep ${p.done?'done':''}"><input type="checkbox" data-step="${i}" ${p.done?'checked':''}><div class="pbody"><span class="ptxt">${esc(p.text)}${(p.fields||[]).length?':':''}</span>${(p.fields||[]).map((f,j)=>fieldHtml(f,i,j)).join('')}</div></div>`; });
+      h += `<div class="pstep ${p.done?'done':''}">${tickHtml(listStyleOf(it), i, p.done, 'data-step')}<div class="pbody"><span class="ptxt">${esc(p.text)}${(p.fields||[]).length?':':''}</span>${(p.fields||[]).map((f,j)=>fieldHtml(f,i,j)).join('')}</div></div>`; });
     h += '</div>';
   }
   if(steps.length) h += progressBar(done, steps.length);
@@ -805,6 +826,9 @@ function openEditor(item, sectionId, prefill){
     <div class="form" id="formFields">${fields()}</div>
     <div class="box"><h4>${esc(sec.processLabel||'Process')}</h4>
       <textarea id="e_details" class="ta" rows="2" placeholder="Notes / description (optional)">${esc(it.details)}</textarea>
+      <div class="styleRow"><button class="btn small" id="notesToSteps" title="Each line of the notes becomes a step you can tick">↳ Turn notes into steps</button>
+        <span class="spacer"></span><span class="company">Checklist look:</span>
+        <div class="seg" id="styleSeg"><button data-style="circle">○ Circles</button><button data-style="number">① Numbers</button></div></div>
       <div id="procList"></div>
       <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
         <button class="btn small" id="addStep">+ Add step</button>
@@ -840,9 +864,11 @@ function openEditor(item, sectionId, prefill){
     $('e_section').onchange=()=>{ readFields(); it.section=$('e_section').value; sec=sectionById(it.section);
       $('formFields').innerHTML=fields(); $('secName').textContent=sec.name; $('discussLbl').textContent=sec.discussLabel||'Discuss in next meeting'; bindFields(); };
   }
+  let style = listStyleOf(it);
+  function drawStyle(){ $('styleSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.style===style)); }
   function drawProc(){
     $('procList').innerHTML = it.process.map((p,i)=>`<div class="checkRow ${p.done?'done':''}">
-      <input type="checkbox" data-i="${i}" ${p.done?'checked':''}><div class="stepMain"><textarea rows="1" data-t="${i}">${esc(p.text)}</textarea>${(p.fields||[]).length?`<div class="stepFields">${p.fields.map((f,j)=>fieldHtml(f,i,j)).join('')}</div>`:''}</div><button class="x" data-dupstep="${i}" title="Duplicate this step">⧉</button><button class="x" data-del="${i}" title="Remove">×</button></div>`).join('')
+      ${tickHtml(style, i, p.done, 'data-i')}<div class="stepMain"><textarea rows="1" data-t="${i}">${esc(p.text)}</textarea>${(p.fields||[]).length?`<div class="stepFields">${p.fields.map((f,j)=>fieldHtml(f,i,j)).join('')}</div>`:''}</div><button class="x" data-dupstep="${i}" title="Duplicate this step">⧉</button><button class="x" data-del="${i}" title="Remove">×</button></div>`).join('')
       || '<div style="color:var(--muted);font-size:13px;padding:4px 0">No steps.</div>';
     $('procList').querySelectorAll('[data-i]').forEach(c=>c.onchange=()=>{ it.process[c.dataset.i].done=c.checked; drawProc(); });
     const grow = c=>{ c.style.height='auto'; c.style.height=c.scrollHeight+'px'; };
@@ -863,6 +889,14 @@ function openEditor(item, sectionId, prefill){
   drawProc(); drawLog(); bindFields();
   if(isNew) $('e_client').focus();
 
+  drawStyle();
+  $('styleSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ style=b.dataset.style; drawStyle(); drawProc(); });
+  $('notesToSteps').onclick=()=>{
+    const lines=$('e_details').value.split('\n').map(l=>l.trim().replace(/^([-–•▪]|\d+[.):])\s*/,'').trim()).filter(Boolean);
+    if(!lines.length){ flash($('notesToSteps'),'No notes to convert'); return; }
+    lines.forEach(t=>it.process.push({text:t,done:false})); $('e_details').value=''; drawProc();
+    toast(`${lines.length} lines turned into steps. Tidy them up, then Save.`);
+  };
   $('addStep').onclick=()=>{ it.process.push({text:'',done:false}); drawProc(); const ins=$('procList').querySelectorAll('[data-t]'); ins[ins.length-1].focus(); };
   $('useTpl').onclick=()=>{ const t=templateFor(it.section, $('e_type')?$('e_type').value:''); if(!t){ flash($('useTpl'),'No template for this'); return; }
     const have=new Set(it.process.map(p=>p.text)); tplSteps(t).forEach(x=>{ if(!have.has(x.text)) it.process.push(x); }); drawProc(); };
@@ -877,7 +911,7 @@ function openEditor(item, sectionId, prefill){
     addUpdate(); readFields();
     Object.assign(it,{ details:$('e_details').value.trim(), currentStatus:$('e_cur').value.trim(),
       discuss:$('e_discuss').checked, closed:$('e_closed').checked, updatedBy:settings.name||'' });
-    it.process = it.process.filter(p=>p.text.trim());
+    it.process = it.process.filter(p=>p.text.trim()).map(p=>Object.assign(p,{style}));
     if(!it.client && !it.company){ flash($('saveBtn'),'Add a name first'); return; }
     $('saveBtn').disabled=true; $('saveBtn').textContent='Saving…';
     try{
