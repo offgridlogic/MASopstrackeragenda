@@ -423,7 +423,20 @@ const api = {
     return post({ action:'delete', id });
   }
 };
+/* Google Sheets can read text starting with - + = @ as a formula and refuse it,
+   so a leading dash/plus becomes a bullet and = or @ gets a leading space. */
+function sheetSafe(it){
+  const c = JSON.parse(JSON.stringify(it));
+  ['client','company','nextAction','currentStatus','details','topic','freezone','status','assignedTo','type'].forEach(k=>{
+    const v = c[k]; if(typeof v!=='string' || !v) return;
+    if(/^[-+]/.test(v)) c[k] = '•' + v.slice(1);
+    else if(/^[=@]/.test(v)) c[k] = ' ' + v;
+  });
+  return c;
+}
 async function post(body){
+  if(body.item) body.item = sheetSafe(body.item);
+  if(body.items) body.items = body.items.map(sheetSafe);
   // text/plain body avoids a CORS preflight, which Apps Script can't answer
   const r = await fetch(settings.url,{ method:'POST', body: JSON.stringify({ key:settings.key, ...body }) });
   return r.json();
@@ -877,7 +890,7 @@ function openSettings(){
     </div>
     <p style="color:var(--muted);font-size:13px">Leave the URL empty to use demo mode. Each teammate enters the same URL and key once in their own browser.</p>
     <div class="box"><h4>Import</h4>
-      <p style="font-size:13px;margin:0 0 8px">Load a <code>tracker-import.json</code> file. Items with the same ID are updated, so importing the same file twice won't create duplicates.
+      <p style="font-size:13px;margin:0 0 8px">Load a <code>tracker-import.json</code> file. Only items that aren't in the tracker yet are added. Items already there are left alone, so nobody's edits get overwritten.
       ${demoMode()?'<br><b>Demo mode:</b> imports into this browser only.':'<br>Imports into the <b>shared sheet</b>.'}</p>
       <input type="file" id="impFile" accept=".json,application/json"> <span id="impMsg" class="company"></span>
     </div>
@@ -893,18 +906,35 @@ function openSettings(){
   if($('resetDemo')) $('resetDemo').onclick=()=>{ if(!confirmInline($('resetDemo'),'Click again to clear')) return; LS.set('masTracker.demoItems', []); closeModal(); load(); };
   $('impFile').onchange=async e=>{
     const f=e.target.files[0]; if(!f) return;
+    const msg=t=>{ $('impMsg').innerHTML=t; };
     try{
       const list=JSON.parse(await f.text());
       if(!Array.isArray(list)) throw new Error('Not a list of items');
-      $('impMsg').textContent='Importing '+list.length+' items…';
-      for(let i=0;i<list.length;i+=50){
-        const r=await api.saveMany(list.slice(i,i+50));
-        if(!r.ok) throw new Error(r.error||'Import failed');
-        $('impMsg').textContent='Imported '+Math.min(i+50,list.length)+' of '+list.length+'…';
-      }
-      $('impMsg').textContent='✓ Imported '+list.length+' items';
+      msg('Checking what is already in the tracker…');
       await load();
-    }catch(err){ $('impMsg').textContent='⚠ '+err.message; }
+      const have=new Set(items.map(x=>String(x.id)));
+      const missing=list.filter(x=>x && x.id && !have.has(String(x.id)));
+      const skipped=list.length-missing.length;
+      if(!missing.length){ msg(`✓ Nothing to add: all ${list.length} items are already in the tracker.`); return; }
+      let added=0; const failed=[];
+      const label=x=>esc((x.client||x.company||x.id)+' ('+sectionById(x.section).name+')');
+      for(let i=0;i<missing.length;i+=10){
+        const batch=missing.slice(i,i+10);
+        let r; try{ r=await api.saveMany(batch); }catch(err){ r={ok:false,error:err.message}; }
+        if(r.ok){ added+=batch.length; }
+        else {   // find exactly which item(s) fail
+          for(const one of batch){
+            let r1; try{ r1=await api.saveMany([one]); }catch(err){ r1={ok:false,error:err.message}; }
+            if(r1.ok) added++; else failed.push(label(one)+': '+esc(r1.error||'failed'));
+          }
+        }
+        msg(`Adding… ${added} of ${missing.length}`);
+      }
+      await load();
+      msg(failed.length
+        ? `⚠ Added ${added}, skipped ${skipped} already there. <b>${failed.length} failed:</b><br>${failed.join('<br>')}`
+        : `✓ Added ${added} missing item${added===1?'':'s'}. Skipped ${skipped} already in the tracker (your edits on those are kept).`);
+    }catch(err){ msg('⚠ '+esc(err.message)); }
   };
   $('saveS').onclick=()=>{ settings={ name:$('s_name').value.trim(), url:$('s_url').value.trim(), key:$('s_key').value }; LS.set('masTracker.settings',settings); closeModal(); items=[]; lastSync=null; load(); };
 }
